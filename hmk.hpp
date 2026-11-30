@@ -1,7 +1,7 @@
 /* hariyomari-mod-kit holds what hariyomari's HellForge mods share. HellForge builds every .cpp here into the mod's DLL.
  *
  * This header is the context the rest of the kit works in, which is the mod's HellForge API, its log, its game-thread
- * slot and its manifest. A mod includes it as "kit/hmk.hpp" and calls hmk::start before anything else in the kit. */
+ * slot and its manifest. A mod includes it as "mod-kit/hmk.hpp" and calls hmk::start before anything else in the kit. */
 #pragma once
 #include <cstddef>
 #include <cstdint>
