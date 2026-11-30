@@ -1,6 +1,7 @@
 // Which keys are held now, and a key's text in a settings file and in a menu. A key is a Windows
 // virtual-key code.
 #pragma once
+
 #include <cstdint>
 
 namespace hmk::input

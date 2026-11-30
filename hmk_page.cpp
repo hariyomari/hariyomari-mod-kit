@@ -77,8 +77,9 @@ std::atomic<bool> inMission; // a mission or its loading
 // `published` shared, and on Apply writes `pending` and both flags exclusive.
 struct Published
 {
-    alignas(8) uint8_t own[settings::kSettingsMax];  // the player's own, saved
-    alignas(8) uint8_t host[settings::kSettingsMax]; // the host's values in the kHostShared settings
+    alignas(8) uint8_t own[settings::kSettingsMax]; // the player's own, saved
+    alignas(
+        8) uint8_t host[settings::kSettingsMax]; // the host's values in the kHostShared settings
     View view;
     bool applyPending;
 };
@@ -97,11 +98,11 @@ bool dragging;      // being dragged by its title line
 float grabX, grabY; // the mouse's place when the drag began, less the move
 
 // Render thread, the page.
-Published seen;                         // `published` as it was at this frame's Measure
+Published seen;                                   // `published` as it was at this frame's Measure
 alignas(8) uint8_t draft[settings::kSettingsMax]; // what the rows edit
-int capture = -1;                       // the key row waiting for a key, or -1
-float saved;                            // seconds "saved" still shows
-float wheelRest;                        // the part of a wheel notch left over on a number row
+int capture = -1;                                 // the key row waiting for a key, or -1
+float saved;                                      // seconds "saved" still shows
+float wheelRest; // the part of a wheel notch left over on a number row
 
 // ---- the page ----
 
@@ -133,7 +134,10 @@ void rowDefault(const settings::Setting& setting, char* out, int size)
             input::keyName(*settings::word(s, setting), out, size);
             break;
         case settings::Kind::Combo:
-            input::comboName(settings::word(s, setting)[0], settings::word(s, setting)[1], out, size);
+            input::comboName(settings::word(s, setting)[0],
+                             settings::word(s, setting)[1],
+                             out,
+                             size);
             break;
         case settings::Kind::Toggle:
             lstrcpynA(out, *settings::flag(s, setting) ? "on" : "off", size);
@@ -718,7 +722,8 @@ void tick()
 {
     if (screenId == 0)
         return;
-    const bool down = input::gameFocused() && input::keyDown(hotKey) && input::modsDown() == hotMods;
+    const bool down =
+        input::gameFocused() && input::keyDown(hotKey) && input::modsDown() == hotMods;
     if (down && !hotWas && !capturing.load())
         api()->screen_show(mod(), screenId, isOpen.load() ? 0 : 1);
     hotWas = down;

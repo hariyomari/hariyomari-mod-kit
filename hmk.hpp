@@ -5,9 +5,11 @@
 // log, its game-thread slot and its manifest. A mod includes it as "mod-kit/hmk.hpp" and calls
 // hmk::start before anything else in the kit.
 #pragma once
+
+#include "hellforge_mod.h"
+
 #include <cstddef>
 #include <cstdint>
-#include "hellforge_mod.h"
 
 namespace hmk
 {
@@ -48,5 +50,12 @@ bool readText(const wchar_t* path, char* text, uint32_t size, bool& missing);
 
 // Logs while `counter` is under `limit` and counts the line, so a session's log shows the first few
 // of a kind.
-#define HMK_LOG_CAPPED(counter, limit, ...) \
-    do { if ((counter) < (limit)) { (counter)++; hmk::log(__VA_ARGS__); } } while (0)
+#define HMK_LOG_CAPPED(counter, limit, ...)                                                        \
+    do                                                                                             \
+    {                                                                                              \
+        if ((counter) < (limit))                                                                   \
+        {                                                                                          \
+            (counter)++;                                                                           \
+            hmk::log(__VA_ARGS__);                                                                 \
+        }                                                                                          \
+    } while (0)

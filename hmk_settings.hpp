@@ -7,6 +7,7 @@
 // mods\, is where the settings were kept before. While it is there its settings are copied over the
 // file's at every start.
 #pragma once
+
 #include <cstdint>
 
 namespace hmk::settings
@@ -17,7 +18,13 @@ constexpr uint32_t kSettingsMax = 256u;
 
 // In the struct a Number or a Key is a uint32_t, a Combo two of them (the key, then its modifiers)
 // and a Toggle a uint8_t that is 0 or 1.
-enum class Kind : uint8_t { Number, Toggle, Key, Combo };
+enum class Kind : uint8_t
+{
+    Number,
+    Toggle,
+    Key,
+    Combo
+};
 
 // Setting::flags
 constexpr uint32_t kHostShared = 1u;   // in co-op the host's value is everyone's
@@ -25,17 +32,17 @@ constexpr uint32_t kWaitsMission = 2u; // a change waits for the mission's end
 
 struct Setting
 {
-    const char* key;     // its name in the file
+    const char* key; // its name in the file
     Kind kind;
-    uint16_t offset;     // in the mod's settings struct
-    uint32_t min, max;   // a Number's limits
+    uint16_t offset;   // in the mod's settings struct
+    uint32_t min, max; // a Number's limits
     uint32_t flags;
     // the file's lines above this key, with "\n" between them and no "#". nullptr when the key
     // follows the one before it
     const char* comment;
-    const char* group;   // the page's header above this row, or nullptr
-    const char* label;   // the page's row
-    const char* tip;     // its hover card
+    const char* group; // the page's header above this row, or nullptr
+    const char* label; // the page's row
+    const char* tip;   // its hover card
 };
 
 // A setting's place in a settings struct. `word` is for a Number, a Key and a Combo, whose
@@ -46,7 +53,8 @@ inline uint32_t* word(void* settings, const Setting& setting)
 }
 inline const uint32_t* word(const void* settings, const Setting& setting)
 {
-    return reinterpret_cast<const uint32_t*>(static_cast<const uint8_t*>(settings) + setting.offset);
+    return reinterpret_cast<const uint32_t*>(static_cast<const uint8_t*>(settings) +
+                                             setting.offset);
 }
 inline uint8_t* flag(void* settings, const Setting& setting)
 {
@@ -75,7 +83,7 @@ struct Schema
     uint32_t retiredCount;
     // a settings struct. It has no padding, since two are compared with memcmp
     const void* defaults;
-    uint32_t size;        // of the struct, kSettingsMax at most
+    uint32_t size; // of the struct, kSettingsMax at most
 };
 
 struct Loaded
