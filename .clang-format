@@ -1,0 +1,24 @@
+BasedOnStyle: Microsoft
+AllowAllArgumentsOnNextLine: false
+AllowShortFunctionsOnASingleLine: Inline
+AllowShortLambdasOnASingleLine: All
+BraceWrapping:
+  BeforeLambdaBody: true
+BreakBeforeBraces: Allman
+BreakStringLiterals: false
+BinPackArguments: false
+BinPackParameters: OnePerLine
+ColumnLimit: 100
+IndentCaseLabels: true
+InsertNewlineAtEOF: true
+PointerAlignment: Left
+ReflowComments: IndentOnly
+SpaceInEmptyBraces: Block
+IncludeBlocks: Regroup
+IncludeCategories:
+  - Regex: '^"' # project
+    Priority: 1
+  - Regex: "^<[a-z_]+>$" # standard library
+    Priority: 3
+  - Regex: "^<" # dependencies and os
+    Priority: 2
