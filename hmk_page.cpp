@@ -77,14 +77,14 @@ std::atomic<bool> inMission; // a mission or its loading
 // `published` shared, and on Apply writes `pending` and both flags exclusive.
 struct Published
 {
-    alignas(8) uint8_t own[kSettingsMax];  // the player's own, saved
-    alignas(8) uint8_t host[kSettingsMax]; // the host's values in the kHostShared settings
+    alignas(8) uint8_t own[settings::kSettingsMax];  // the player's own, saved
+    alignas(8) uint8_t host[settings::kSettingsMax]; // the host's values in the kHostShared settings
     View view;
     bool applyPending;
 };
 SRWLOCK lock = SRWLOCK_INIT;
 Published published;
-alignas(8) uint8_t pending[kSettingsMax]; // the draft Apply handed over
+alignas(8) uint8_t pending[settings::kSettingsMax]; // the draft Apply handed over
 bool applyPending;
 
 // Game thread.
@@ -98,7 +98,7 @@ float grabX, grabY; // the mouse's place when the drag began, less the move
 
 // Render thread, the page.
 Published seen;                         // `published` as it was at this frame's Measure
-alignas(8) uint8_t draft[kSettingsMax]; // what the rows edit
+alignas(8) uint8_t draft[settings::kSettingsMax]; // what the rows edit
 int capture = -1;                       // the key row waiting for a key, or -1
 float saved;                            // seconds "saved" still shows
 float wheelRest;                        // the part of a wheel notch left over on a number row
@@ -106,37 +106,37 @@ float wheelRest;                        // the part of a wheel notch left over o
 // ---- the page ----
 
 // True when the row's setting differs between a and b.
-bool rowChanged(const Setting& setting, const void* a, const void* b)
+bool rowChanged(const settings::Setting& setting, const void* a, const void* b)
 {
     switch (setting.kind)
     {
-        case Kind::Toggle:
-            return *flag(a, setting) != *flag(b, setting);
-        case Kind::Combo:
-            return word(a, setting)[0] != word(b, setting)[0] ||
-                   word(a, setting)[1] != word(b, setting)[1];
+        case settings::Kind::Toggle:
+            return *settings::flag(a, setting) != *settings::flag(b, setting);
+        case settings::Kind::Combo:
+            return settings::word(a, setting)[0] != settings::word(b, setting)[0] ||
+                   settings::word(a, setting)[1] != settings::word(b, setting)[1];
         default:
-            return *word(a, setting) != *word(b, setting);
+            return *settings::word(a, setting) != *settings::word(b, setting);
     }
 }
 
 // A row's default, as the hover card shows it.
-void rowDefault(const Setting& setting, char* out, int size)
+void rowDefault(const settings::Setting& setting, char* out, int size)
 {
     const void* s = spec.schema->defaults;
     switch (setting.kind)
     {
-        case Kind::Number:
-            wsprintfA(out, "%u", *word(s, setting));
+        case settings::Kind::Number:
+            wsprintfA(out, "%u", *settings::word(s, setting));
             break;
-        case Kind::Key:
-            keyName(*word(s, setting), out, size);
+        case settings::Kind::Key:
+            input::keyName(*settings::word(s, setting), out, size);
             break;
-        case Kind::Combo:
-            comboName(word(s, setting)[0], word(s, setting)[1], out, size);
+        case settings::Kind::Combo:
+            input::comboName(settings::word(s, setting)[0], settings::word(s, setting)[1], out, size);
             break;
-        case Kind::Toggle:
-            lstrcpynA(out, *flag(s, setting) ? "on" : "off", size);
+        case settings::Kind::Toggle:
+            lstrcpynA(out, *settings::flag(s, setting) ? "on" : "off", size);
             break;
     }
 }
@@ -165,7 +165,7 @@ void pageOpen()
 // As tall as its rows.
 void pageMeasure(const PageIn& frame, PageOut& out)
 {
-    const Schema& schema = *spec.schema;
+    const settings::Schema& schema = *spec.schema;
     const HfDraw& d = *frame.draw;
     AcquireSRWLockShared(&lock);
     seen = published;
@@ -194,7 +194,7 @@ void pageMeasure(const PageIn& frame, PageOut& out)
 
 void pageDraw(const PageIn& frame, PageOut& out)
 {
-    const Schema& schema = *spec.schema;
+    const settings::Schema& schema = *spec.schema;
     const HfDraw& d = *frame.draw;
     const HfInput& in = *frame.input;
     const Published& v = seen;
@@ -221,16 +221,16 @@ void pageDraw(const PageIn& frame, PageOut& out)
             uint32_t key = in.keys[i];
             if (key == VK_ESCAPE || key == 0 || key > 254 || key == VK_LBUTTON ||
                 key == VK_RBUTTON || key == VK_MBUTTON || key == VK_XBUTTON1 ||
-                key == VK_XBUTTON2 || isModifier(key))
+                key == VK_XBUTTON2 || input::isModifier(key))
                 continue;
             if (key == VK_ADD)
                 key = VK_OEM_PLUS;
             if (key == VK_SUBTRACT)
                 key = VK_OEM_MINUS;
-            const Setting& setting = schema.settings[capture];
-            word(draft, setting)[0] = key;
-            if (setting.kind == Kind::Combo)
-                word(draft, setting)[1] = modsDown();
+            const settings::Setting& setting = schema.settings[capture];
+            settings::word(draft, setting)[0] = key;
+            if (setting.kind == settings::Kind::Combo)
+                settings::word(draft, setting)[1] = input::modsDown();
             capture = -1;
             break;
         }
@@ -239,7 +239,7 @@ void pageDraw(const PageIn& frame, PageOut& out)
     float y = frame.top;
     for (uint32_t i = 0; i < schema.count; i++)
     {
-        const Setting& setting = schema.settings[i];
+        const settings::Setting& setting = schema.settings[i];
         const int row = static_cast<int>(i);
         if (setting.group != nullptr) // a header, the group's name on a line across the page
         {
@@ -261,7 +261,7 @@ void pageDraw(const PageIn& frame, PageOut& out)
             d.rect(gx + gw + scale(8.0f), hy, right - pad, hy + scale(1.0f), menu::kLine, 0, 0.0f);
             y += headH;
         }
-        const bool shared = (setting.flags & kHostShared) != 0;
+        const bool shared = (setting.flags & settings::kHostShared) != 0;
         const bool host = v.view.hostOn && shared; // the host's value while joined
         float y0 = y, y1 = y + rowH, cy = y + rowH * 0.5f, by0 = cy - scale(10.0f),
               by1 = cy + scale(10.0f);
@@ -306,7 +306,7 @@ void pageDraw(const PageIn& frame, PageOut& out)
             cardFirst = cardText;
             cardBody = setting.tip;
         }
-        if (inGame && (setting.flags & kWaitsMission) != 0 && !host)
+        if (inGame && (setting.flags & settings::kWaitsMission) != 0 && !host)
             d.text(ctlX - scale(8.0f),
                    cy,
                    "applied after the mission",
@@ -315,11 +315,11 @@ void pageDraw(const PageIn& frame, PageOut& out)
                    HF_ALIGN_RIGHT,
                    menu::kFaint);
         char text[48];
-        if (setting.kind == Kind::Number)
+        if (setting.kind == settings::Kind::Number)
         {
-            uint32_t* value = word(draft, setting);
+            uint32_t* value = settings::word(draft, setting);
             uint32_t lo = setting.min, hi = setting.max;
-            uint32_t shown = host ? *word(v.host, setting) : *value;
+            uint32_t shown = host ? *settings::word(v.host, setting) : *value;
             // wheel up over the row adds one
             if (onRow && !host && in.wheel != 0.0f)
             {
@@ -374,10 +374,10 @@ void pageDraw(const PageIn& frame, PageOut& out)
                    HF_ALIGN_CENTRE,
                    host ? HF_RGBA(108, 111, 116, 255) : HF_RGBA(214, 214, 214, 255));
         }
-        else if (setting.kind == Kind::Toggle)
+        else if (setting.kind == settings::Kind::Toggle)
         {
-            uint8_t* value = flag(draft, setting);
-            bool on = (host ? *flag(v.host, setting) : *value) != 0;
+            uint8_t* value = settings::flag(draft, setting);
+            bool on = (host ? *settings::flag(v.host, setting) : *value) != 0;
             Look chosen = host ? Look::Host : Look::Chosen,
                  other = host ? Look::Off : Look::Outline;
             if (menu::box(d, in, ctlX, by0, ctlX + scale(44.5f), by1, "off", on ? other : chosen) &&
@@ -402,26 +402,26 @@ void pageDraw(const PageIn& frame, PageOut& out)
         }
         else
         {
-            const uint32_t* combo = word(draft, setting);
-            if (capture == row && setting.kind == Kind::Combo)
+            const uint32_t* combo = settings::word(draft, setting);
+            if (capture == row && setting.kind == settings::Kind::Combo)
             {
                 // the modifiers held so far, like "ctrl + ..."
-                uint32_t mods = modsDown();
+                uint32_t mods = input::modsDown();
                 if (mods == 0)
                     lstrcpyA(text, "press a key");
                 else
                     wsprintfA(text,
                               "%s%s%s...",
-                              (mods & kCtrl) ? "ctrl + " : "",
-                              (mods & kShift) ? "shift + " : "",
-                              (mods & kAlt) ? "alt + " : "");
+                              (mods & input::kCtrl) ? "ctrl + " : "",
+                              (mods & input::kShift) ? "shift + " : "",
+                              (mods & input::kAlt) ? "alt + " : "");
             }
             else if (capture == row)
                 lstrcpyA(text, "press a key");
-            else if (setting.kind == Kind::Combo)
-                comboName(combo[0], combo[1], text, sizeof text);
+            else if (setting.kind == settings::Kind::Combo)
+                input::comboName(combo[0], combo[1], text, sizeof text);
             else
-                keyName(combo[0], text, sizeof text);
+                input::keyName(combo[0], text, sizeof text);
             if (menu::box(d,
                           in,
                           ctlX,
@@ -651,12 +651,12 @@ bool add(const Spec& given)
             "the settings file still works");
         return false;
     }
-    if (given.schema->size > kSettingsMax)
+    if (given.schema->size > settings::kSettingsMax)
     {
         log("no settings menu (%s has %u bytes of settings and the kit takes %u)",
             given.schema->title,
             given.schema->size,
-            kSettingsMax);
+            settings::kSettingsMax);
         return false;
     }
     manifest(); // reads the manifest now, so the frame's draw never does
@@ -718,7 +718,7 @@ void tick()
 {
     if (screenId == 0)
         return;
-    const bool down = gameFocused() && keyDown(hotKey) && modsDown() == hotMods;
+    const bool down = input::gameFocused() && input::keyDown(hotKey) && input::modsDown() == hotMods;
     if (down && !hotWas && !capturing.load())
         api()->screen_show(mod(), screenId, isOpen.load() ? 0 : 1);
     hotWas = down;

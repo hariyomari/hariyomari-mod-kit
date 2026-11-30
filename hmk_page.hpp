@@ -16,7 +16,7 @@ namespace hmk::page
 // The strings and the schema are not copied, so they stay valid for as long as the mod runs.
 struct Spec
 {
-    const Schema* schema;
+    const settings::Schema* schema;
     const char* title;      // at the top of the menu, in lower case like the rows
     const char* screenName; // HellForge's name for the screen in its logs
     const char* legacyNote; // shown while the old settings file is still there, or nullptr

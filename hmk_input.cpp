@@ -3,7 +3,7 @@
 #include <cstring>
 #include <windows.h>
 
-namespace hmk
+namespace hmk::input
 {
 
 namespace
@@ -120,4 +120,4 @@ void comboName(uint32_t key, uint32_t mods, char* out, int size)
     out[size - 1] = 0;
 }
 
-} // namespace hmk
+} // namespace hmk::input

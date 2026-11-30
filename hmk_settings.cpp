@@ -8,7 +8,7 @@
 #include <cstring>
 #include <windows.h>
 
-namespace hmk
+namespace hmk::settings
 {
 
 namespace
@@ -89,7 +89,7 @@ void readValue(const Setting& setting, const char* v, void* settings)
     {
     case Kind::Key:
     {
-        uint32_t code = parseKey(v);
+        uint32_t code = input::parseKey(v);
         if (code != 0) *word(settings, setting) = code;
         break;
     }
@@ -97,7 +97,7 @@ void readValue(const Setting& setting, const char* v, void* settings)
     {
         uint32_t key = 0, mods = 0;
         uint32_t* combo = word(settings, setting);
-        if (parseCombo(v, key, mods)) combo[0] = key, combo[1] = mods;
+        if (input::parseCombo(v, key, mods)) combo[0] = key, combo[1] = mods;
         break;
     }
     case Kind::Toggle:
@@ -173,7 +173,7 @@ void parseSettings(const Schema& schema, char* text, void* settings, const char*
 
 } // namespace
 
-void settingsClamp(const Schema& schema, void* settings)
+void clamp(const Schema& schema, void* settings)
 {
     for (uint32_t i = 0; i < schema.count; i++)
     {
@@ -200,19 +200,19 @@ void settingsClamp(const Schema& schema, void* settings)
             const uint32_t* usual = word(schema.defaults, setting);
             uint32_t m = combo[0];
             if (m == 0 || m > 254 || m == VK_ESCAPE || m == VK_LBUTTON || m == VK_RBUTTON || m == VK_MBUTTON ||
-                m == VK_XBUTTON1 || m == VK_XBUTTON2 || isModifier(m))
+                m == VK_XBUTTON1 || m == VK_XBUTTON2 || input::isModifier(m))
             {
                 combo[0] = usual[0];
                 combo[1] = usual[1];
             }
-            combo[1] &= kCtrl | kShift | kAlt;
+            combo[1] &= input::kCtrl | input::kShift | input::kAlt;
             break;
         }
         }
     }
 }
 
-bool settingsWrite(const Schema& schema, const void* settings, bool legacyNote)
+bool write(const Schema& schema, const void* settings, bool legacyNote)
 {
     wchar_t path[MAX_PATH + 64], temp[MAX_PATH + 72];
     if (!settingsPath(schema, path, MAX_PATH + 64, true)) return false;
@@ -240,15 +240,15 @@ bool settingsWrite(const Schema& schema, const void* settings, bool legacyNote)
         case Kind::Number: add(out, "%s = %u\r\n", setting.key, *word(settings, setting)); break;
         case Kind::Toggle: add(out, "%s = %s\r\n", setting.key, *flag(settings, setting) ? "on" : "off"); break;
         case Kind::Key:
-            keyText(*word(settings, setting), key);
+            input::keyText(*word(settings, setting), key);
             add(out, "%s = %s\r\n", setting.key, key);
             break;
         case Kind::Combo:
         {
-            keyText(word(settings, setting)[0], key);
+            input::keyText(word(settings, setting)[0], key);
             uint32_t mods = word(settings, setting)[1];
-            add(out, "%s = %s%s%s%s\r\n", setting.key, (mods & kCtrl) ? "Ctrl+" : "", (mods & kShift) ? "Shift+" : "",
-                (mods & kAlt) ? "Alt+" : "", key);
+            add(out, "%s = %s%s%s%s\r\n", setting.key, (mods & input::kCtrl) ? "Ctrl+" : "", (mods & input::kShift) ? "Shift+" : "",
+                (mods & input::kAlt) ? "Alt+" : "", key);
             break;
         }
         }
@@ -276,7 +276,7 @@ bool settingsWrite(const Schema& schema, const void* settings, bool legacyNote)
     return true;
 }
 
-Loaded settingsLoad(const Schema& schema, void* out)
+Loaded load(const Schema& schema, void* out)
 {
     static char text[4096]; /* not on the stack, init runs on HellForge's thread */
     Loaded loaded{};
@@ -308,10 +308,10 @@ Loaded settingsLoad(const Schema& schema, void* out)
         log("%s is still there: its settings are copied into the settings file at every start, until it is deleted",
             oldPath);
     }
-    settingsClamp(schema, out);
+    clamp(schema, out);
     if (loaded.havePath && (loaded.legacy || missing))
     {
-        if (settingsWrite(schema, out, loaded.legacy))
+        if (write(schema, out, loaded.legacy))
             log("settings file %s (%s\\%s in the game's AppData; userdata\\environment\\Local in the HellForge folder)",
                 loaded.legacy ? "written from the old file's settings" : "written with the defaults", kFolder,
                 schema.file);
@@ -319,4 +319,4 @@ Loaded settingsLoad(const Schema& schema, void* out)
     return loaded;
 }
 
-} // namespace hmk
+} // namespace hmk::settings

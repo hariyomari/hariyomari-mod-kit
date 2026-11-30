@@ -7,7 +7,7 @@
 #pragma once
 #include <cstdint>
 
-namespace hmk
+namespace hmk::settings
 {
 
 /* The most bytes a mod's settings struct can have. */
@@ -81,14 +81,14 @@ struct Loaded
 
 /* Fills `out` with the defaults, then the file, then the old file over it, and brings it within the limits. Writes the
  * file when it was missing or the old file was read. For the mod's init. */
-Loaded settingsLoad(const Schema& schema, void* out);
+Loaded load(const Schema& schema, void* out);
 
 /* Writes to a temporary file first, then moves it over the settings file. `legacyNote` puts a line at the top that
  * says the file was made from the old one. */
-bool settingsWrite(const Schema& schema, const void* settings, bool legacyNote);
+bool write(const Schema& schema, const void* settings, bool legacyNote);
 
 /* A Number goes into its range and a Key that is no key back to its default. A Combo goes back to its default when its
  * key is no key, Esc, a mouse button or a modifier. */
-void settingsClamp(const Schema& schema, void* settings);
+void clamp(const Schema& schema, void* settings);
 
-} // namespace hmk
+} // namespace hmk::settings

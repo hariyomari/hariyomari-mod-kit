@@ -2,7 +2,7 @@
 #pragma once
 #include <cstdint>
 
-namespace hmk
+namespace hmk::input
 {
 
 /* The modifiers held with a key, as modsDown gives them and a key combination keeps them. */
@@ -36,4 +36,4 @@ void keyName(uint32_t key, char* out, int size);
 /* A key with its modifiers as the menu shows them, like "ctrl + plus". */
 void comboName(uint32_t key, uint32_t mods, char* out, int size);
 
-} // namespace hmk
+} // namespace hmk::input
