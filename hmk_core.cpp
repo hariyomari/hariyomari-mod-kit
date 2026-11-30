@@ -1,9 +1,10 @@
 // ---- context ------------------------------------------------------------------------------------
 #include "hmk.hpp"
-#include "hmk_page.hpp"
+#include "hmk_hub.hpp"
 
 #include <windows.h>
 
+#include <atomic>
 #include <cstdarg>
 #include <cstdio>
 #include <cstring>
@@ -14,18 +15,20 @@ namespace hmk
 namespace
 {
 
-const HfApi* g_api;
-HfMod* g_mod;
-void (*g_tick)();    // the mod's, set before the slot is asked for
-bool g_slot;         // HellForge gave the game-thread slot
-Manifest g_manifest; // "" when unknown
-bool g_manifestRead; // set whatever the read gave, so no other thread ever reads the file
+const HfApi* hfApi;
+HfMod* hfMod;
+bool gotSlot; // HellForge gave the game-thread slot
+// The mod's tick, nullptr until onTick. Written at init and read by the game thread.
+std::atomic<void (*)()> modTick;
+Manifest ownManifest; // "" when unknown
+bool manifestRead;    // set whatever the read gave, so no other thread ever reads the file
 
 void gameThread(HfMod*, float, void*)
 {
-    page::tick(); // the kit's own tick, before the mod's
-    if (g_tick != nullptr)
-        g_tick();
+    hub::tick(); // the kit's own tick, before the mod's
+    void (*tick)() = modTick.load();
+    if (tick != nullptr)
+        tick();
 }
 
 // Copies a string field of a small JSON object into out, "" when the object has none.
@@ -51,7 +54,7 @@ void jsonText(const char* json, const char* key, char* out, size_t size)
 
 void readManifest()
 {
-    const char* folder = g_api->mod_folder(g_mod);
+    const char* folder = hfApi->mod_folder(hfMod);
     if (folder == nullptr)
         return;
     char path[1024];
@@ -62,9 +65,9 @@ void readManifest()
     if (!MultiByteToWideChar(CP_UTF8, 0, path, -1, wide, 1024) ||
         !readText(wide, text, sizeof text, missing))
         return;
-    jsonText(text, "version", g_manifest.version, sizeof g_manifest.version);
-    jsonText(text, "released", g_manifest.released, sizeof g_manifest.released);
-    jsonText(text, "id", g_manifest.id, sizeof g_manifest.id);
+    jsonText(text, "version", ownManifest.version, sizeof ownManifest.version);
+    jsonText(text, "released", ownManifest.released, sizeof ownManifest.released);
+    jsonText(text, "id", ownManifest.id, sizeof ownManifest.id);
 }
 
 } // namespace
@@ -72,21 +75,29 @@ void readManifest()
 // A DLL that stays loaded keeps its globals, so a second start begins again from nothing.
 void start(const HfApi* api, HfMod* mod)
 {
-    g_api = api;
-    g_mod = mod;
-    g_tick = nullptr;
-    g_slot = false;
-    g_manifest = {};
-    g_manifestRead = false;
+    hfApi = api;
+    hfMod = mod;
+    modTick.store(nullptr);
+    ownManifest = {};
+    manifestRead = false;
+    hub::join();
+    // the slot is taken now, so the settings menu works whatever the mod finds out about the game
+    gotSlot = hf_on_game_thread(hfMod, gameThread, nullptr) == 0;
+}
+
+void stop()
+{
+    modTick.store(nullptr);
+    hub::leave();
 }
 
 const HfApi* api()
 {
-    return g_api;
+    return hfApi;
 }
 HfMod* mod()
 {
-    return g_mod;
+    return hfMod;
 }
 
 void log(const char* format, ...)
@@ -99,25 +110,23 @@ void log(const char* format, ...)
     if (length < 0)
         line[0] = 0;
     line[sizeof line - 1] = 0;
-    g_api->log(g_mod, "%s", line);
+    hfApi->log(hfMod, "%s", line);
 }
 
 bool onTick(void (*tick)())
 {
-    g_tick = tick;
-    if (!g_slot)
-        g_slot = hf_on_game_thread(g_mod, gameThread, nullptr) == 0;
-    return g_slot;
+    modTick.store(tick);
+    return gotSlot;
 }
 
 const Manifest& manifest()
 {
-    if (!g_manifestRead)
+    if (!manifestRead)
     {
         readManifest();
-        g_manifestRead = true;
+        manifestRead = true;
     }
-    return g_manifest;
+    return ownManifest;
 }
 
 bool readText(const wchar_t* path, char* text, uint32_t size, bool& missing)

@@ -22,17 +22,21 @@ struct Manifest
     char id[64];
 };
 
-// The first call in hellforge_mod_init. It keeps the two pointers and calls nothing in HellForge.
+// The first call in hellforge_mod_init. It keeps the two pointers, joins the list of mods that share
+// the settings menu (hmk_hub.hpp) and takes the mod's game-thread slot for the kit's tick.
 void start(const HfApi* api, HfMod* mod);
 const HfApi* api();
 HfMod* mod();
 
+// For hellforge_mod_unload. Leaves that list, so another mod hosts the settings menu.
+void stop();
+
 // A line in the mod's log, cut at 1023 bytes. HellForge keeps no more of a line.
 [[gnu::format(printf, 1, 2)]] void log(const char* format, ...);
 
-// One game-thread slot for the kit and the mod. HellForge has 16 for all mods together. The slot is
-// taken the first time this is called. The kit's own tick runs first, then `tick`. Returns false
-// when HellForge refuses the slot.
+// One game-thread slot for the kit and the mod. HellForge has 16 for all mods together, and start
+// took this mod's. The kit's own tick runs first, then `tick` from the next game update on. Returns
+// false when HellForge refused the slot.
 bool onTick(void (*tick)());
 
 // "version", "released" (yyyy-mm-dd) and "id" from the mod's hellforge-mod.json. HellForge reads

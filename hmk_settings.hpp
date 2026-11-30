@@ -6,6 +6,9 @@
 // of its own that it can write while it runs. A file of the same name beside the mod's folder, in
 // mods\, is where the settings were kept before. While it is there its settings are copied over the
 // file's at every start.
+//
+// A menu_key line in a mod's file is from before the mods shared one settings menu. It is handed to
+// the menu's own settings (hmk_shared.hpp) and is gone the next time the file is written.
 #pragma once
 
 #include <cstdint>
@@ -101,6 +104,20 @@ Loaded load(const Schema& schema, void* out);
 // Writes to a temporary file first, then moves it over the settings file. `legacyNote` puts a line
 // at the top that says the file was made from the old one.
 bool write(const Schema& schema, const void* settings, bool legacyNote);
+
+// For a file that kits of several versions write. Fills `out` with the defaults, then the file, and
+// brings it within the limits. Nothing is written and no old file is looked for. True when the file
+// was there. For the mod's init.
+bool read(const Schema& schema, void* out);
+
+// Writes the settings into the file as it is. A setting's line gets its new value where it stands,
+// a setting the file lacks goes at the end with its comment, and every other line stays, so an
+// older kit keeps the settings of a newer one. Writes the whole file when it is missing, and
+// nothing when the file is longer than the kit reads.
+bool update(const Schema& schema, const void* settings);
+
+// True when the settings file is there.
+bool exists(const Schema& schema);
 
 // A Number goes into its range and a Key that is no key back to its default. A Combo goes back to
 // its default when its key is no key, Esc, a mouse button or a modifier.

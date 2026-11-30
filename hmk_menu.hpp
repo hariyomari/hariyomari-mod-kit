@@ -9,12 +9,10 @@
 namespace hmk::menu
 {
 
-// Every size in the menu is in the screen's units (1080 high at any resolution) times this.
-constexpr float kScale = 1.17f;
-constexpr float scale(float n)
-{
-    return n * kScale;
-}
+// Every size in the menu is in the screen's units (1080 high at any resolution) times the menu's
+// size. A page sets the size at the start of each call, from what the screen's host hands it.
+void setScale(float size);
+float scale(float n);
 
 // Greys in the game's fonts. Light grey marks what is chosen and gold what the host set.
 constexpr HfColour kText = HF_RGBA(207, 207, 207, 255);
@@ -26,6 +24,11 @@ constexpr HfColour kGold = HF_RGBA(194, 168, 78, 255);
 constexpr HfColour kNote = HF_RGBA(214, 150, 80, 255);
 constexpr HfColour kHotLine = HF_RGBA(150, 153, 158, 255);   // an outline under the mouse
 constexpr HfColour kFocusLine = HF_RGBA(214, 214, 214, 255); // a box waiting for a key
+constexpr HfColour kChosen = HF_RGBA(212, 212, 212, 255);    // a chosen box
+constexpr HfColour kChosenInk = HF_RGBA(17, 17, 17, 255);
+constexpr HfColour kHover = HF_RGBA(29, 31, 35, 255); // behind a row under the mouse
+constexpr HfColour kPanel = HF_RGBA(12, 13, 15, 240); // the menu's box
+constexpr HfColour kPanelLine = HF_RGBA(44, 46, 50, 255);
 
 // How a box looks. A Host or Off box takes no click.
 enum class Look : uint8_t

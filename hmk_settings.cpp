@@ -3,6 +3,7 @@
 
 #include "hmk.hpp"
 #include "hmk_input.hpp"
+#include "hmk_shared.hpp"
 
 #include <windows.h>
 
@@ -19,7 +20,9 @@ namespace
 
 constexpr char kFolder[] = "hariyomari"; // under %LOCALAPPDATA%
 constexpr uint32_t kWriteLogLimit = 16u;
-uint32_t g_writeLogged; // lines about a write that failed
+// The settings menu's key, which a mod's own file held before the mods shared one menu.
+constexpr char kOldMenuKey[] = "menu_key";
+uint32_t writeLogged; // lines about a write that failed
 
 // Text put together in a buffer of the caller's. `full` is set once a part didn't fit.
 struct Text
@@ -150,6 +153,10 @@ void readValue(const Setting& setting, const char* v, void* settings)
 void parseSettings(const Schema& schema, char* text, void* settings, const char* where)
 {
     uint32_t retired = 0; // a bit for each retired key the file has
+    // the file's last menu_key that reads as one, when the schema has no such setting
+    bool oldMenu = false;
+    uint32_t oldMenuKey = 0;
+    uint32_t oldMenuMods = 0;
     for (char* line = text; line != nullptr && *line;)
     {
         char* end = strchr(line, '\n');
@@ -176,6 +183,9 @@ void parseSettings(const Schema& schema, char* text, void* settings, const char*
                     setting = &schema.settings[i];
             if (setting != nullptr)
                 readValue(*setting, v, settings);
+            else if (isKey(line, keyLen, kOldMenuKey) &&
+                     input::parseCombo(v, oldMenuKey, oldMenuMods))
+                oldMenu = true;
         }
         line = end != nullptr ? end + 1 : nullptr;
     }
@@ -219,6 +229,91 @@ void parseSettings(const Schema& schema, char* text, void* settings, const char*
                 schema.retired[i].key,
                 where,
                 schema.retired[i].note);
+    if (oldMenu)
+        shared::seed(oldMenuKey, oldMenuMods, where);
+}
+
+// The file's lines above a key, each behind a "#".
+void addComment(Text& out, const Setting& setting, const char* lineEnd)
+{
+    if (setting.comment == nullptr)
+        return;
+    add(out, "%s", lineEnd);
+    for (const char* line = setting.comment; line != nullptr;)
+    {
+        const char* end = strchr(line, '\n');
+        int length = static_cast<int>(end != nullptr ? end - line : strlen(line));
+        add(out, length != 0 ? "# %.*s%s" : "#%.*s%s", length, line, lineEnd);
+        line = end != nullptr ? end + 1 : nullptr;
+    }
+}
+
+// A setting's `key = value` line.
+void addValue(Text& out, const Setting& setting, const void* settings, const char* lineEnd)
+{
+    char key[12];
+    switch (setting.kind)
+    {
+        case Kind::Number:
+            add(out, "%s = %u%s", setting.key, *word(settings, setting), lineEnd);
+            break;
+        case Kind::Toggle:
+            add(out, "%s = %s%s", setting.key, *flag(settings, setting) ? "on" : "off", lineEnd);
+            break;
+        case Kind::Key:
+            input::keyText(*word(settings, setting), key);
+            add(out, "%s = %s%s", setting.key, key, lineEnd);
+            break;
+        case Kind::Combo:
+        {
+            input::keyText(word(settings, setting)[0], key);
+            uint32_t mods = word(settings, setting)[1];
+            add(out,
+                "%s = %s%s%s%s%s",
+                setting.key,
+                (mods & input::kCtrl) ? "Ctrl+" : "",
+                (mods & input::kShift) ? "Shift+" : "",
+                (mods & input::kAlt) ? "Alt+" : "",
+                key,
+                lineEnd);
+            break;
+        }
+    }
+}
+
+// Writes to a temporary file first, then moves it over the settings file.
+bool replaceFile(const wchar_t* path, const Text& out)
+{
+    wchar_t temp[MAX_PATH + 72];
+    if (out.full)
+        return false;
+    wsprintfW(temp, L"%s.tmp", path);
+    HANDLE file =
+        CreateFileW(temp, GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (file == INVALID_HANDLE_VALUE)
+    {
+        HMK_LOG_CAPPED(writeLogged,
+                       kWriteLogLimit,
+                       "the settings file could not be written (error %lu)",
+                       GetLastError());
+        return false;
+    }
+    DWORD written = 0;
+    DWORD size = static_cast<DWORD>(out.length);
+    BOOL ok = WriteFile(file, out.at, size, &written, nullptr) && written == size;
+    CloseHandle(file);
+    if (ok)
+        ok = MoveFileExW(temp, path, MOVEFILE_REPLACE_EXISTING);
+    if (!ok)
+    {
+        HMK_LOG_CAPPED(writeLogged,
+                       kWriteLogLimit,
+                       "the settings file could not be written (error %lu)",
+                       GetLastError());
+        DeleteFileW(temp);
+        return false;
+    }
+    return true;
 }
 
 } // namespace
@@ -268,11 +363,9 @@ void clamp(const Schema& schema, void* settings)
 bool write(const Schema& schema, const void* settings, bool legacyNote)
 {
     wchar_t path[MAX_PATH + 64];
-    wchar_t temp[MAX_PATH + 72];
     if (!settingsPath(schema, path, MAX_PATH + 64, true))
         return false;
     char text[4096];
-    char key[12];
     Text out{
         .at = text,
         .size = sizeof text,
@@ -286,74 +379,107 @@ bool write(const Schema& schema, const void* settings, bool legacyNote)
             schema.file);
     for (uint32_t i = 0; i < schema.count; i++)
     {
-        const Setting& setting = schema.settings[i];
-        if (setting.comment != nullptr)
-        {
-            add(out, "\r\n");
-            for (const char* line = setting.comment; line != nullptr;)
-            {
-                const char* end = strchr(line, '\n');
-                int length = static_cast<int>(end != nullptr ? end - line : strlen(line));
-                add(out, length != 0 ? "# %.*s\r\n" : "#%.*s\r\n", length, line);
-                line = end != nullptr ? end + 1 : nullptr;
-            }
-        }
-        switch (setting.kind)
-        {
-            case Kind::Number:
-                add(out, "%s = %u\r\n", setting.key, *word(settings, setting));
-                break;
-            case Kind::Toggle:
-                add(out, "%s = %s\r\n", setting.key, *flag(settings, setting) ? "on" : "off");
-                break;
-            case Kind::Key:
-                input::keyText(*word(settings, setting), key);
-                add(out, "%s = %s\r\n", setting.key, key);
-                break;
-            case Kind::Combo:
-            {
-                input::keyText(word(settings, setting)[0], key);
-                uint32_t mods = word(settings, setting)[1];
-                add(out,
-                    "%s = %s%s%s%s\r\n",
-                    setting.key,
-                    (mods & input::kCtrl) ? "Ctrl+" : "",
-                    (mods & input::kShift) ? "Shift+" : "",
-                    (mods & input::kAlt) ? "Alt+" : "",
-                    key);
-                break;
-            }
-        }
+        addComment(out, schema.settings[i], "\r\n");
+        addValue(out, schema.settings[i], settings, "\r\n");
     }
-    if (out.full)
+    return replaceFile(path, out);
+}
+
+bool update(const Schema& schema, const void* settings)
+{
+    wchar_t path[MAX_PATH + 64];
+    if (!settingsPath(schema, path, MAX_PATH + 64, true))
         return false;
-    wsprintfW(temp, L"%s.tmp", path);
-    HANDLE file =
-        CreateFileW(temp, GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
-    if (file == INVALID_HANDLE_VALUE)
+    char old[4096];
+    bool missing = false;
+    if (!readText(path, old, sizeof old, missing))
+        return missing && write(schema, settings, false);
+    if (strlen(old) == sizeof old - 1)
+        return false; // longer than was read, so writing it back would cut its end off
+    char text[8192];
+    Text out{
+        .at = text,
+        .size = sizeof text,
+        .length = 0,
+        .full = false,
+    };
+    // what is added follows the file's line ends
+    const char* lineEnd =
+        strchr(old, '\n') == nullptr || strstr(old, "\r\n") != nullptr ? "\r\n" : "\n";
+    uint64_t put = 0; // a bit for each setting the file had a line for
+    for (const char* line = old; *line;)
     {
-        HMK_LOG_CAPPED(g_writeLogged,
-                       kWriteLogLimit,
-                       "the settings file could not be written (error %lu)",
-                       GetLastError());
-        return false;
+        const char* end = strchr(line, '\n');
+        const size_t length = end != nullptr ? static_cast<size_t>(end + 1 - line) : strlen(line);
+        const char* key = line;
+        while (*key == ' ' || *key == '\t')
+            key++;
+        const char* eq =
+            static_cast<const char*>(memchr(key, '=', length - static_cast<size_t>(key - line)));
+        uint32_t found = schema.count;
+        if (*key != '#' && *key != ';' && eq != nullptr)
+        {
+            const char* keyEnd = eq;
+            while (keyEnd > key && (keyEnd[-1] == ' ' || keyEnd[-1] == '\t'))
+                keyEnd--;
+            for (uint32_t i = 0; i < schema.count && i < 64 && found == schema.count; i++)
+                if (isKey(key, static_cast<size_t>(keyEnd - key), schema.settings[i].key))
+                    found = i;
+        }
+        if (found == schema.count)
+            add(out, "%.*s", static_cast<int>(length), line); // not this kit's, so kept as it is
+        else if ((put & (1ull << found)) == 0)
+        {
+            // the line keeps its place and its line end. A second line for the key is dropped
+            put |= 1ull << found;
+            addValue(out,
+                     schema.settings[found],
+                     settings,
+                     end == nullptr                   ? lineEnd
+                     : length >= 2 && end[-1] == '\r' ? "\r\n"
+                                                      : "\n");
+        }
+        line += length;
     }
-    DWORD written = 0;
-    DWORD size = static_cast<DWORD>(out.length);
-    BOOL ok = WriteFile(file, text, size, &written, nullptr) && written == size;
-    CloseHandle(file);
-    if (ok)
-        ok = MoveFileExW(temp, path, MOVEFILE_REPLACE_EXISTING);
-    if (!ok)
+    if (out.length != 0 && text[out.length - 1] != '\n')
+        add(out, "%s", lineEnd);
+    for (uint32_t i = 0; i < schema.count && i < 64; i++)
+        if ((put & (1ull << i)) == 0)
+        {
+            addComment(out, schema.settings[i], lineEnd);
+            addValue(out, schema.settings[i], settings, lineEnd);
+        }
+    return replaceFile(path, out);
+}
+
+bool exists(const Schema& schema)
+{
+    wchar_t path[MAX_PATH + 64];
+    return settingsPath(schema, path, MAX_PATH + 64, false) &&
+           GetFileAttributesW(path) != INVALID_FILE_ATTRIBUTES;
+}
+
+bool read(const Schema& schema, void* out)
+{
+    static char text[4096]; // not on the stack, init runs on HellForge's thread
+    memcpy(out, schema.defaults, schema.size);
+    wchar_t path[MAX_PATH + 64];
+    bool missing = true;
+    bool found = false;
+    if (settingsPath(schema, path, MAX_PATH + 64, false) &&
+        readText(path, text, sizeof text, missing))
     {
-        HMK_LOG_CAPPED(g_writeLogged,
-                       kWriteLogLimit,
-                       "the settings file could not be written (error %lu)",
-                       GetLastError());
-        DeleteFileW(temp);
-        return false;
+        char where[160];
+        snprintf(where,
+                 sizeof where,
+                 "the settings file (%s\\%s in the game's AppData)",
+                 kFolder,
+                 schema.file);
+        parseSettings(schema, text, out, where);
+        found = true;
     }
-    return true;
+    clamp(schema, out);
+    return found;
 }
 
 Loaded load(const Schema& schema, void* out)

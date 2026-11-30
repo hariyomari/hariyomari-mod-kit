@@ -9,9 +9,21 @@ namespace hmk::menu
 namespace
 {
 
-bool overBox; // render thread, set when the mouse is over a box
+// Render thread.
+bool overBox;         // the mouse is over a box
+float factor = 1.17f; // the menu's size
 
 } // namespace
+
+void setScale(float size)
+{
+    factor = size;
+}
+
+float scale(float n)
+{
+    return n * factor;
+}
 
 bool box(const HfDraw& d,
          const HfInput& in,
@@ -34,8 +46,8 @@ bool box(const HfDraw& d,
     switch (look)
     {
         case Look::Chosen:
-            fill = line = HF_RGBA(212, 212, 212, 255);
-            ink = HF_RGBA(17, 17, 17, 255);
+            fill = line = kChosen;
+            ink = kChosenInk;
             face = HF_FACE_TITLE;
             break;
         case Look::Outline:
