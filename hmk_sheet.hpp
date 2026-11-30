@@ -55,6 +55,8 @@ struct Sheet
     Published seen;                                   // `published` as it was when last measured
     alignas(8) uint8_t draft[settings::kSettingsMax]; // what the rows edit
     int capture = -1;                                 // the key row waiting for a key, or -1
+    int editing = -1;                                 // the number row being typed into, or -1
+    char typed[12];                                   // the digits typed into it so far
     float saved;                                      // seconds "saved" still shows
     float wheelRest; // the part of a wheel notch left over on a number row
 };

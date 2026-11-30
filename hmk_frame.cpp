@@ -20,6 +20,7 @@ constexpr float kListWidth = 190.0f;  // before the menu's size
 constexpr float kListSeconds = 0.15f; // the list's way out or in
 constexpr float kListEnd = 0.001f;
 constexpr uint32_t kEntriesMax = 64u;
+constexpr HfColour kEntryHeld = HF_RGBA(44, 47, 52, 255); // an entry pressed and held
 
 // Render thread.
 // how far the menu was dragged from the middle
@@ -108,7 +109,7 @@ float entryEnd(const HfDraw& d, const char* title, float y)
 struct ListUse
 {
     uint32_t pressed; // the entry pressed, or the number of entries
-    bool onEntry;     // the mouse is on an entry or the header, so a press there drags nothing
+    bool onEntry;     // the mouse is on an entry, so a press there drags nothing
     // the hover card, nullptr for none
     const char* cardFirst;
     const char* cardBody;
@@ -182,7 +183,6 @@ ListUse drawList(const HfDraw& d,
                          ty + scale(11.0f)))
     {
         wsprintfA(kitCard, "version %s", kVersion);
-        use.onEntry = true;
         use.cardFirst = kitCard;
         use.cardLight = true;
     }
@@ -200,8 +200,14 @@ ListUse drawList(const HfDraw& d,
         const bool chosen = i == current;
         const float y1 = entryEnd(d, title, y);
         const bool over = onList && isOver(in, panel + inset, y, panel + width - inset, y1);
+        bool held = false;
+        if (!dragging && menu::click(in, panel + inset, y, panel + width - inset, y1, &held) &&
+            !chosen)
+            use.pressed = i;
         if (chosen)
             d.rect(panel + inset, y, panel + width - inset, y1, menu::kChosen, menu::kChosen, 1.0f);
+        else if (held)
+            d.rect(panel + inset, y, panel + width - inset, y1, kEntryHeld, 0, 0.0f);
         else if (over)
             d.rect(panel + inset, y, panel + width - inset, y1, menu::kHover, 0, 0.0f);
         menu::wrap(d,
@@ -221,8 +227,6 @@ ListUse drawList(const HfDraw& d,
             const char* summary = text(page.summary);
             use.cardFirst = id[0] ? id : title;
             use.cardBody = summary[0] ? summary : nullptr;
-            if ((in.pressed & HF_MOUSE_LEFT) != 0)
-                use.pressed = i;
         }
         y = y1 + gap;
     }
@@ -240,6 +244,7 @@ int draw(void*, const HfDraw* d, const HfInput* in, float dt)
     HmkHub& hub = *hub::registry();
     const float size = static_cast<float>(hub::load(hub.menu_size)) / 100.0f;
     menu::setScale(size);
+    menu::track(*in);
 
     // the page chosen in the list, or the first when its mod is gone
     Entries entries;
@@ -329,9 +334,16 @@ int draw(void*, const HfDraw* d, const HfInput* in, float dt)
 
     // the arrow that opens and closes the list
     const float ty = top + scale(25.0f);
-    const bool onArrow =
-        !dragging &&
-        isOver(*in, left + scale(8.0f), ty - scale(12.0f), left + scale(32.0f), ty + scale(12.0f));
+    const float ax0 = left + scale(8.0f);
+    const float ay0 = ty - scale(12.0f);
+    const float ax1 = left + scale(32.0f);
+    const float ay1 = ty + scale(12.0f);
+    const bool onArrow = !dragging && isOver(*in, ax0, ay0, ax1, ay1);
+    bool arrowHeld = false;
+    if (!dragging && menu::click(*in, ax0, ay0, ax1, ay1, &arrowHeld))
+        hub::store(hub.list, listOpen ? HMK_LIST_CLOSED : HMK_LIST_OPEN);
+    if (arrowHeld)
+        d->rect(ax0, ay0, ax1, ay1, kEntryHeld, 0, 0.0f);
     d->text(left + scale(20.0f),
             ty,
             listOpen ? "<" : ">",
@@ -339,8 +351,6 @@ int draw(void*, const HfDraw* d, const HfInput* in, float dt)
             HF_FACE_TITLE,
             HF_ALIGN_CENTRE,
             onArrow ? menu::kTitle : menu::kDim);
-    if (onArrow && (in->pressed & HF_MOUSE_LEFT) != 0)
-        hub::store(hub.list, listOpen ? HMK_LIST_CLOSED : HMK_LIST_OPEN);
 
     // the title and the version, centred together
     const char* card = nullptr; // the hover card's line, nullptr for none

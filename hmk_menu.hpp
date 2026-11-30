@@ -46,7 +46,16 @@ inline bool isOver(const HfInput& in, float x0, float y0, float x1, float y1)
     return in.x >= x0 && in.x < x1 && in.y >= y0 && in.y < y1;
 }
 
-// Returns true when the box is clicked.
+// A click counts when the button goes up over the place it went down on, and not when the mouse
+// left that place while held. Returns true on that release. `held` is set
+// while the button is held over the place it went down on. A place is known by its rectangle, so
+// it must not move while held.
+bool click(const HfInput& in, float x0, float y0, float x1, float y1, bool* held = nullptr);
+
+// Forgets a press whose release no control saw. Call it at the start of each frame's draw.
+void track(const HfInput& in);
+
+// Returns true when the box is clicked (see click). It looks pressed while held.
 bool box(const HfDraw& d,
          const HfInput& in,
          float x0,

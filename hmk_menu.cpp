@@ -12,6 +12,12 @@ namespace
 // Render thread.
 bool overBox;         // the mouse is over a box
 float factor = 1.10f; // the menu's size
+// the place the left button went down on, while it is held
+bool armed;
+float armedX0;
+float armedY0;
+float armedX1;
+float armedY1;
 
 } // namespace
 
@@ -23,6 +29,32 @@ void setScale(float size)
 float scale(float n)
 {
     return n * factor;
+}
+
+bool click(const HfInput& in, float x0, float y0, float x1, float y1, bool* held)
+{
+    const bool over = isOver(in, x0, y0, x1, y1);
+    if (over && (in.pressed & HF_MOUSE_LEFT) != 0)
+    {
+        armed = true;
+        armedX0 = x0;
+        armedY0 = y0;
+        armedX1 = x1;
+        armedY1 = y1;
+    }
+    const bool mine = armed && armedX0 == x0 && armedY0 == y0 && armedX1 == x1 && armedY1 == y1;
+    if (held != nullptr)
+        *held = mine && over && (in.down & HF_MOUSE_LEFT) != 0;
+    if (!mine || (in.released & HF_MOUSE_LEFT) == 0)
+        return false;
+    armed = false;
+    return over;
+}
+
+void track(const HfInput& in)
+{
+    if ((in.down & HF_MOUSE_LEFT) == 0 && (in.released & HF_MOUSE_LEFT) == 0)
+        armed = false;
 }
 
 bool box(const HfDraw& d,
@@ -38,6 +70,8 @@ bool box(const HfDraw& d,
     if (isOver(in, x0, y0, x1, y1))
         overBox = true; // even a disabled box is no place to drag the menu from
     const bool over = enabled && isOver(in, x0, y0, x1, y1);
+    bool held = false;
+    const bool clicked = enabled && click(in, x0, y0, x1, y1, &held);
     HfColour fill;
     HfColour line;
     HfColour ink;
@@ -76,6 +110,12 @@ bool box(const HfDraw& d,
         line = kHotLine;
         ink = HF_RGBA(235, 235, 235, 255);
     }
+    // pressed, the box is lit a little less than its hover
+    if (held)
+    {
+        fill = look == Look::Chosen ? HF_RGBA(170, 170, 170, 255) : HF_RGBA(58, 61, 66, 255);
+        line = kHotLine;
+    }
     if (look == Look::Focus)
     {
         line = kFocusLine;
@@ -83,7 +123,7 @@ bool box(const HfDraw& d,
     }
     d.rect(x0, y0, x1, y1, fill, line, thick);
     d.text((x0 + x1) * 0.5f, (y0 + y1) * 0.5f, text, scale(13.0f), face, HF_ALIGN_CENTRE, ink);
-    return over && (in.pressed & HF_MOUSE_LEFT) != 0;
+    return clicked;
 }
 
 void clearBoxHit()

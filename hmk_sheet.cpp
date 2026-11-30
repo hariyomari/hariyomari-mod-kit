@@ -107,6 +107,55 @@ void measure(Sheet& sheet, const HmkPageIn& frame, HmkPageOut& out)
                  scale(14.0f) + noteH + scale(22.0f) + scale(12.0f);
 }
 
+// Ends the typing into a number row. With `keep` the digits typed are its value, within its
+// limits. Nothing typed leaves the value as it was.
+void endEdit(Sheet& sheet, bool keep)
+{
+    if (sheet.editing < 0)
+        return;
+    const settings::Setting& setting = sheet.schema->settings[sheet.editing];
+    if (keep && sheet.typed[0] != 0)
+    {
+        uint32_t value = 0;
+        for (const char* c = sheet.typed; *c; c++)
+            value = value * 10 + static_cast<uint32_t>(*c - '0');
+        value = value < setting.min ? setting.min : value > setting.max ? setting.max : value;
+        *settings::word(sheet.draft, setting) = value;
+    }
+    sheet.editing = -1;
+}
+
+// The digits typed into the number row, as the game's count box takes them. Enter keeps them and
+// Esc, which also closes the menu, drops them.
+void typeKeys(Sheet& sheet, const HfInput& in)
+{
+    if (sheet.editing < 0)
+        return;
+    uint32_t most = 1; // the digits the row's largest value has
+    for (uint32_t m = sheet.schema->settings[sheet.editing].max; m >= 10; m /= 10)
+        most++;
+    for (uint32_t i = 0; i < in.key_count && i < 16 && sheet.editing >= 0; i++)
+    {
+        const uint32_t key = in.keys[i];
+        const int digit = key >= '0' && key <= '9' ? static_cast<int>(key - '0')
+                          : key >= VK_NUMPAD0 && key <= VK_NUMPAD9
+                              ? static_cast<int>(key - VK_NUMPAD0)
+                              : -1;
+        const size_t length = strlen(sheet.typed);
+        if (digit >= 0 && length < most)
+        {
+            sheet.typed[length] = static_cast<char>('0' + digit);
+            sheet.typed[length + 1] = 0;
+        }
+        else if (key == VK_BACK && length > 0)
+            sheet.typed[length - 1] = 0;
+        else if (key == VK_RETURN)
+            endEdit(sheet, true);
+        else if (key == VK_ESCAPE)
+            endEdit(sheet, false);
+    }
+}
+
 void draw(Sheet& sheet, const HmkPageIn& frame, HmkPageOut& out)
 {
     const settings::Schema& schema = *sheet.schema;
@@ -127,7 +176,10 @@ void draw(Sheet& sheet, const HmkPageIn& frame, HmkPageOut& out)
     const float right = left + width;
     const float ctlX = right - pad - ctlW;
     menu::clearBoxHit();
-    bool hit = false; // the mouse is over a row this frame, so a press there doesn't drag
+    menu::track(in);
+    typeKeys(sheet, in);
+    bool overEdit = false; // the mouse is on the number being typed into
+    bool hit = false;      // the mouse is over a row this frame, so a press there doesn't drag
 
     const char* cardFirst = nullptr; // the hover card's first line and body, nullptr for none
     const char* cardBody = nullptr;
@@ -155,7 +207,6 @@ void draw(Sheet& sheet, const HmkPageIn& frame, HmkPageOut& out)
             break;
         }
     const bool clicked = (in.pressed & HF_MOUSE_LEFT) != 0;
-    bool used = false;
     float y = frame.top;
     for (uint32_t i = 0; i < schema.count; i++)
     {
@@ -265,8 +316,9 @@ void draw(Sheet& sheet, const HmkPageIn& frame, HmkPageOut& out)
                           "-",
                           !host && *value > lo ? Look::Plain : Look::Off))
             {
-                (*value)--;
-                used = true;
+                endEdit(sheet, true);
+                if (*value > lo)
+                    (*value)--;
             }
             if (menu::box(d,
                           in,
@@ -277,28 +329,48 @@ void draw(Sheet& sheet, const HmkPageIn& frame, HmkPageOut& out)
                           "+",
                           !host && *value < hi ? Look::Plain : Look::Off))
             {
-                (*value)++;
-                used = true;
+                endEdit(sheet, true);
+                if (*value < hi)
+                    (*value)++;
             }
             float nx0 = ctlX + scale(25.0f);
             float nx1 = ctlX + scale(67.0f);
-            // the number's box gets an outline like a button's
+            // the number's box gets an outline like a button's, and a click on it starts the typing
             bool hot = !host && isOver(in, nx0, by0, nx1, by1);
+            bool held = false;
+            const bool typing = sheet.editing == row;
+            if (typing && hot)
+                overEdit = true;
+            if (!host && !dragging && menu::click(in, nx0, by0, nx1, by1, &held) && !typing)
+            {
+                endEdit(sheet, true);
+                sheet.capture = -1;
+                sheet.editing = row;
+                sheet.typed[0] = 0;
+            }
+            HfColour line = hot ? menu::kHotLine : HF_RGBA(68, 71, 76, 255);
+            if (typing)
+                line = menu::kFocusLine;
             d.rect(nx0,
                    by0,
                    nx1,
                    by1,
-                   HF_RGBA(22, 23, 26, 255),
-                   hot ? menu::kHotLine : HF_RGBA(68, 71, 76, 255),
-                   1.0f);
-            wsprintfA(text, "%u", shown);
+                   held ? HF_RGBA(58, 61, 66, 255) : HF_RGBA(22, 23, 26, 255),
+                   line,
+                   typing ? 2.0f : 1.0f);
+            if (typing)
+                wsprintfA(text, "%s_", sheet.typed);
+            else
+                wsprintfA(text, "%u", shown);
             d.text((nx0 + nx1) * 0.5f,
                    cy,
                    text,
                    scale(13.0f),
                    HF_FACE_TITLE,
                    HF_ALIGN_CENTRE,
-                   host ? HF_RGBA(108, 111, 116, 255) : HF_RGBA(214, 214, 214, 255));
+                   typing ? menu::kGold
+                   : host ? HF_RGBA(108, 111, 116, 255)
+                          : HF_RGBA(214, 214, 214, 255));
         }
         else if (setting.kind == settings::Kind::Toggle)
         {
@@ -310,7 +382,6 @@ void draw(Sheet& sheet, const HmkPageIn& frame, HmkPageOut& out)
                 on)
             {
                 *value = 0;
-                used = true;
             }
             if (menu::box(d,
                           in,
@@ -323,7 +394,6 @@ void draw(Sheet& sheet, const HmkPageIn& frame, HmkPageOut& out)
                 !on)
             {
                 *value = 1;
-                used = true;
             }
         }
         else
@@ -357,15 +427,18 @@ void draw(Sheet& sheet, const HmkPageIn& frame, HmkPageOut& out)
                           text,
                           sheet.capture == row ? Look::Focus : Look::Plain))
             {
+                endEdit(sheet, true);
                 sheet.capture = sheet.capture == row ? -1 : row;
-                used = true;
             }
         }
         y += rowH;
     }
-    if (clicked && !used)
-        sheet.capture = -1; // a click elsewhere cancels the wait for a key
-    if (sheet.capture >= 0)
+    // a press anywhere but a box cancels the wait for a key, and one off the number ends the typing
+    if (clicked && !menu::boxHit())
+        sheet.capture = -1;
+    if (clicked && !overEdit)
+        endEdit(sheet, true);
+    if (sheet.capture >= 0 || sheet.editing >= 0)
         out.flags |= HMK_OUT_CAPTURING;
 
     // the old file's note, then the legend and the buttons
@@ -477,6 +550,7 @@ bool take(Sheet& sheet, void* draft)
 void shown(Sheet& sheet, bool now)
 {
     sheet.capture = -1;
+    sheet.editing = -1;
     if (!now)
         return;
     AcquireSRWLockShared(&sheet.lock);
