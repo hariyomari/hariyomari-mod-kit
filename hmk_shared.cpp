@@ -43,7 +43,7 @@ constexpr HmkPage kPage = {
     .frame = frameCall,
     .shown = shownCall,
     .user = nullptr,
-    .summary = "the keys that open this menu and its size, for every mod in it.",
+    .summary = "settings of this menu, shared by every mod in it.",
 };
 
 // Game thread.
