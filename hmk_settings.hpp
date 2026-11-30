@@ -34,8 +34,10 @@ struct Setting
 {
     const char* key; // its name in the file
     Kind kind;
-    uint16_t offset;   // in the mod's settings struct
-    uint32_t min, max; // a Number's limits
+    uint16_t offset; // in the mod's settings struct
+    // a Number's limits
+    uint32_t min;
+    uint32_t max;
     uint32_t flags;
     // the file's lines above this key, with "\n" between them and no "#". nullptr when the key
     // follows the one before it

@@ -26,7 +26,9 @@ bool box(const HfDraw& d,
     if (isOver(in, x0, y0, x1, y1))
         overBox = true; // even a disabled box is no place to drag the menu from
     const bool over = enabled && isOver(in, x0, y0, x1, y1);
-    HfColour fill, line, ink;
+    HfColour fill;
+    HfColour line;
+    HfColour ink;
     float thick = 1.0f;
     uint32_t face = HF_FACE_BODY;
     switch (look)
@@ -83,16 +85,42 @@ bool boxHit()
 
 void sharedMark(const HfDraw& d, float x, float y, HfColour colour)
 {
-    static const HfPoint kCrown[7] = {{1.5f, 8.6f},
-                                      {1.5f, 2.6f},
-                                      {4.6f, 5.4f},
-                                      {7.0f, 1.2f},
-                                      {9.4f, 5.4f},
-                                      {12.5f, 2.6f},
-                                      {12.5f, 8.6f}};
+    static const HfPoint kCrown[7] = {
+        {
+            .x = 1.5f,
+            .y = 8.6f,
+        },
+        {
+            .x = 1.5f,
+            .y = 2.6f,
+        },
+        {
+            .x = 4.6f,
+            .y = 5.4f,
+        },
+        {
+            .x = 7.0f,
+            .y = 1.2f,
+        },
+        {
+            .x = 9.4f,
+            .y = 5.4f,
+        },
+        {
+            .x = 12.5f,
+            .y = 2.6f,
+        },
+        {
+            .x = 12.5f,
+            .y = 8.6f,
+        },
+    };
     HfPoint points[7];
     for (int i = 0; i < 7; i++)
-        points[i] = HfPoint{x + scale(kCrown[i].x - 7.0f), y + scale(kCrown[i].y - 5.0f)};
+        points[i] = HfPoint{
+            .x = x + scale(kCrown[i].x - 7.0f),
+            .y = y + scale(kCrown[i].y - 5.0f),
+        };
     d.polygon(points, 7, colour);
 }
 
@@ -110,7 +138,8 @@ float wrap(const HfDraw& d,
     const char* rest = text;
     while (*rest)
     {
-        size_t fit = 0, n = 0;
+        size_t fit = 0;
+        size_t n = 0;
         while (rest[n] && n < sizeof line - 1)
         {
             size_t word = n;
@@ -142,9 +171,12 @@ float wrap(const HfDraw& d,
 
 void hoverCard(const HfDraw& d, const HfInput& in, const char* first, const char* body, bool light)
 {
-    const float size = scale(13.0f), line = size * 1.35f, inset = scale(10.0f);
+    const float size = scale(13.0f);
+    const float line = size * 1.35f;
+    const float inset = scale(10.0f);
     const uint32_t face = light ? HF_FACE_BODY : HF_FACE_TITLE;
-    float width = scale(250.0f), inner = width - 2.0f * inset;
+    float width = scale(250.0f);
+    float inner = width - 2.0f * inset;
     if (body == nullptr)
         width = d.text_width(first, size, face) + 2.0f * inset;
     float height =
@@ -152,7 +184,8 @@ void hoverCard(const HfDraw& d, const HfInput& in, const char* first, const char
         (body != nullptr ? scale(3.0f) + wrap(d, 0, 0, inner, body, size, HF_FACE_BODY, 0, false)
                          : 0.0f) +
         scale(6.0f);
-    float x = in.x + scale(16.0f), y = in.y + scale(20.0f);
+    float x = in.x + scale(16.0f);
+    float y = in.y + scale(20.0f);
     if (x + width > d.width - 4.0f)
         x = in.x - scale(16.0f) - width;
     if (y + height > d.height - 4.0f)

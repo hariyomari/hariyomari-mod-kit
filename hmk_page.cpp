@@ -41,7 +41,9 @@ struct PageIn
     float dt;
     // In Draw, the page's left and top edge and its width. In Measure only the width is set, and
     // `top` is how far under the box's top the page starts.
-    float left, top, width;
+    float left;
+    float top;
+    float width;
     bool dragging; // the frame is being dragged, so nothing is under the mouse
     // Closes the screen. The page calls it at the press, which keeps screen_show ahead of the draw
     // calls that follow the close box. It sets PageOut::close as well.
@@ -89,13 +91,18 @@ alignas(8) uint8_t pending[settings::kSettingsMax]; // the draft Apply handed ov
 bool applyPending;
 
 // Game thread.
-uint32_t hotKey, hotMods;
+uint32_t hotKey;
+uint32_t hotMods;
 bool hotWas; // the hotkey was down at the last tick
 
 // Render thread, the frame.
-float moveX, moveY; // how far the menu was dragged from the middle
-bool dragging;      // being dragged by its title line
-float grabX, grabY; // the mouse's place when the drag began, less the move
+// how far the menu was dragged from the middle
+float moveX;
+float moveY;
+bool dragging; // being dragged by its title line
+// the mouse's place when the drag began, less the move
+float grabX;
+float grabY;
 
 // Render thread, the page.
 Published seen;                                   // `published` as it was at this frame's Measure
@@ -174,7 +181,9 @@ void pageMeasure(const PageIn& frame, PageOut& out)
     AcquireSRWLockShared(&lock);
     seen = published;
     ReleaseSRWLockShared(&lock);
-    const float pad = scale(16.0f), rowH = scale(26.0f), headH = scale(26.0f);
+    const float pad = scale(16.0f);
+    const float rowH = scale(26.0f);
+    const float headH = scale(26.0f);
     float noteH = 0.0f;
     if (seen.view.legacy)
         noteH = menu::wrap(d,
@@ -206,9 +215,13 @@ void pageDraw(const PageIn& frame, PageOut& out)
         saved -= frame.dt;
     const bool inGame = inMission.load();
 
-    const float width = frame.width, pad = scale(16.0f), rowH = scale(26.0f), headH = scale(26.0f),
-                ctlW = scale(92.0f);
-    const float left = frame.left, right = left + width;
+    const float width = frame.width;
+    const float pad = scale(16.0f);
+    const float rowH = scale(26.0f);
+    const float headH = scale(26.0f);
+    const float ctlW = scale(92.0f);
+    const float left = frame.left;
+    const float right = left + width;
     const float ctlX = right - pad - ctlW;
     menu::clearBoxHit();
     bool hit = false; // the mouse is over a row this frame, so a press there doesn't drag
@@ -247,7 +260,8 @@ void pageDraw(const PageIn& frame, PageOut& out)
         const int row = static_cast<int>(i);
         if (setting.group != nullptr) // a header, the group's name on a line across the page
         {
-            float hy = y + headH * 0.5f + scale(2.0f), gx = left + pad + scale(18.0f);
+            float hy = y + headH * 0.5f + scale(2.0f);
+            float gx = left + pad + scale(18.0f);
             d.rect(left + pad,
                    hy,
                    left + pad + scale(10.0f),
@@ -267,8 +281,11 @@ void pageDraw(const PageIn& frame, PageOut& out)
         }
         const bool shared = (setting.flags & settings::kHostShared) != 0;
         const bool host = v.view.hostOn && shared; // the host's value while joined
-        float y0 = y, y1 = y + rowH, cy = y + rowH * 0.5f, by0 = cy - scale(10.0f),
-              by1 = cy + scale(10.0f);
+        float y0 = y;
+        float y1 = y + rowH;
+        float cy = y + rowH * 0.5f;
+        float by0 = cy - scale(10.0f);
+        float by1 = cy + scale(10.0f);
         bool onRow = !frame.dragging && isOver(in, left, y0, right, y1);
         if (onRow)
             hit = true;
@@ -322,7 +339,8 @@ void pageDraw(const PageIn& frame, PageOut& out)
         if (setting.kind == settings::Kind::Number)
         {
             uint32_t* value = settings::word(draft, setting);
-            uint32_t lo = setting.min, hi = setting.max;
+            uint32_t lo = setting.min;
+            uint32_t hi = setting.max;
             uint32_t shown = host ? *settings::word(v.host, setting) : *value;
             // wheel up over the row adds one
             if (onRow && !host && in.wheel != 0.0f)
@@ -359,7 +377,8 @@ void pageDraw(const PageIn& frame, PageOut& out)
                 (*value)++;
                 used = true;
             }
-            float nx0 = ctlX + scale(25.0f), nx1 = ctlX + scale(67.0f);
+            float nx0 = ctlX + scale(25.0f);
+            float nx1 = ctlX + scale(67.0f);
             // the number's box gets an outline like a button's
             bool hot = !host && isOver(in, nx0, by0, nx1, by1);
             d.rect(nx0,
@@ -382,8 +401,8 @@ void pageDraw(const PageIn& frame, PageOut& out)
         {
             uint8_t* value = settings::flag(draft, setting);
             bool on = (host ? *settings::flag(v.host, setting) : *value) != 0;
-            Look chosen = host ? Look::Host : Look::Chosen,
-                 other = host ? Look::Off : Look::Outline;
+            Look chosen = host ? Look::Host : Look::Chosen;
+            Look other = host ? Look::Off : Look::Outline;
             if (menu::box(d, in, ctlX, by0, ctlX + scale(44.5f), by1, "off", on ? other : chosen) &&
                 on)
             {
@@ -458,7 +477,9 @@ void pageDraw(const PageIn& frame, PageOut& out)
                        menu::kNote,
                        true) +
             scale(8.0f);
-    float fy0 = y, fy1 = y + scale(22.0f), fcy = y + scale(11.0f);
+    float fy0 = y;
+    float fy1 = y + scale(22.0f);
+    float fcy = y + scale(11.0f);
     menu::sharedMark(d, left + pad + scale(7.0f), fcy, v.view.hostOn ? menu::kGold : menu::kFaint);
     float legendW = d.text(left + pad + scale(18.0f),
                            fcy,
@@ -473,9 +494,15 @@ void pageDraw(const PageIn& frame, PageOut& out)
         cardBody = sharedBody(v.view);
     }
     bool changed = memcmp(draft, v.own, schema.size) != 0;
-    float cx1 = right - pad, cx0 = cx1 - scale(54.0f);       // close
-    float ax1 = cx0 - scale(6.0f), ax0 = ax1 - scale(58.0f); // apply
-    float dx1 = ax0 - scale(6.0f), dx0 = dx1 - scale(70.0f); // defaults
+    // close
+    float cx1 = right - pad;
+    float cx0 = cx1 - scale(54.0f);
+    // apply
+    float ax1 = cx0 - scale(6.0f);
+    float ax0 = ax1 - scale(58.0f);
+    // defaults
+    float dx1 = ax0 - scale(6.0f);
+    float dx0 = dx1 - scale(70.0f);
     if (menu::box(d, in, cx0, fy0, cx1, fy1, "close", Look::Outline))
     {
         out.close = true;
@@ -546,7 +573,8 @@ int frameDraw(void*, const HfDraw* d, const HfInput* in, float dt)
     pageIn.close = closeScreen;
 
     // as tall as its page, in the middle of the screen
-    const float width = scale(460.0f), titleH = scale(44.0f);
+    const float width = scale(460.0f);
+    const float titleH = scale(44.0f);
     pageIn.pass = Pass::Measure;
     pageIn.top = titleH;
     pageIn.width = width;
@@ -560,14 +588,16 @@ int frameDraw(void*, const HfDraw* d, const HfInput* in, float dt)
         moveX = in->x - grabX;
         moveY = in->y - grabY;
     }
-    float maxX = (d->width - width) * 0.5f, maxY = (d->height - height) * 0.5f;
+    float maxX = (d->width - width) * 0.5f;
+    float maxY = (d->height - height) * 0.5f;
     if (maxX < 0.0f)
         maxX = 0.0f;
     if (maxY < 0.0f)
         maxY = 0.0f;
     moveX = moveX < -maxX ? -maxX : moveX > maxX ? maxX : moveX;
     moveY = moveY < -maxY ? -maxY : moveY > maxY ? maxY : moveY;
-    const float left = (d->width - width) * 0.5f + moveX, right = left + width;
+    const float left = (d->width - width) * 0.5f + moveX;
+    const float right = left + width;
     const float top = (d->height - height) * 0.5f + moveY;
     const float bottom = top + height;
     // the dim over the game
@@ -581,7 +611,8 @@ int frameDraw(void*, const HfDraw* d, const HfInput* in, float dt)
     float versionW =
         about.version[0] ? d->text_width(about.version, scale(13.0f), HF_FACE_BODY) : 0.0f;
     float gap = about.version[0] ? scale(8.0f) : 0.0f;
-    float tx = (left + right - titleW - gap - versionW) * 0.5f, ty = top + scale(25.0f);
+    float tx = (left + right - titleW - gap - versionW) * 0.5f;
+    float ty = top + scale(25.0f);
     d->text(tx, ty, frameTitle, scale(18.0f), HF_FACE_TITLE, HF_ALIGN_LEFT, menu::kTitle);
     if (about.id[0] && !dragging &&
         isOver(*in,

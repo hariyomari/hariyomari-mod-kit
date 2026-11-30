@@ -16,7 +16,10 @@ namespace hmk
 
 struct Manifest
 {
-    char version[24], released[24], id[64]; // "" when the manifest has none
+    // "" when the manifest has none
+    char version[24];
+    char released[24];
+    char id[64];
 };
 
 // The first call in hellforge_mod_init. It keeps the two pointers and calls nothing in HellForge.

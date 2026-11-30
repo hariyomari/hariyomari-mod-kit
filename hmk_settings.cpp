@@ -25,7 +25,8 @@ uint32_t g_writeLogged; // lines about a write that failed
 struct Text
 {
     char* at;
-    size_t size, length;
+    size_t size;
+    size_t length;
     bool full;
 };
 
@@ -115,7 +116,8 @@ void readValue(const Setting& setting, const char* v, void* settings)
         }
         case Kind::Combo:
         {
-            uint32_t key = 0, mods = 0;
+            uint32_t key = 0;
+            uint32_t mods = 0;
             uint32_t* combo = word(settings, setting);
             if (input::parseCombo(v, key, mods))
                 combo[0] = key, combo[1] = mods;
@@ -178,7 +180,12 @@ void parseSettings(const Schema& schema, char* text, void* settings, const char*
         line = end != nullptr ? end + 1 : nullptr;
     }
     char read[1024];
-    Text out{read, sizeof read, 0, false};
+    Text out{
+        .at = read,
+        .size = sizeof read,
+        .length = 0,
+        .full = false,
+    };
     add(out, "read %s, before limits: ", where);
     for (uint32_t i = 0; i < schema.count; i++)
     {
@@ -260,11 +267,18 @@ void clamp(const Schema& schema, void* settings)
 
 bool write(const Schema& schema, const void* settings, bool legacyNote)
 {
-    wchar_t path[MAX_PATH + 64], temp[MAX_PATH + 72];
+    wchar_t path[MAX_PATH + 64];
+    wchar_t temp[MAX_PATH + 72];
     if (!settingsPath(schema, path, MAX_PATH + 64, true))
         return false;
-    char text[4096], key[12];
-    Text out{text, sizeof text, 0, false};
+    char text[4096];
+    char key[12];
+    Text out{
+        .at = text,
+        .size = sizeof text,
+        .length = 0,
+        .full = false,
+    };
     add(out, "# %s\r\n\r\n", schema.title);
     if (legacyNote)
         add(out,
@@ -324,7 +338,8 @@ bool write(const Schema& schema, const void* settings, bool legacyNote)
                        GetLastError());
         return false;
     }
-    DWORD written = 0, size = static_cast<DWORD>(out.length);
+    DWORD written = 0;
+    DWORD size = static_cast<DWORD>(out.length);
     BOOL ok = WriteFile(file, text, size, &written, nullptr) && written == size;
     CloseHandle(file);
     if (ok)
