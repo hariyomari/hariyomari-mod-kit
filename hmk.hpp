@@ -1,0 +1,46 @@
+/* hariyomari-mod-kit holds what hariyomari's HellForge mods share. HellForge builds every .cpp here into the mod's DLL.
+ *
+ * This header is the context the rest of the kit works in, which is the mod's HellForge API, its log, its game-thread
+ * slot and its manifest. A mod includes it as "kit/hmk.hpp" and calls hmk::start before anything else in the kit. */
+#pragma once
+#include <cstddef>
+#include <cstdint>
+#include "hellforge_mod.h"
+
+namespace hmk
+{
+
+struct Manifest
+{
+    char version[24], released[24], id[64]; /* "" when the manifest has none */
+};
+
+/* The first call in hellforge_mod_init. It keeps the two pointers and calls nothing in HellForge. */
+void start(const HfApi* api, HfMod* mod);
+const HfApi* api();
+HfMod* mod();
+
+/* A line in the mod's log, cut at 1023 bytes. HellForge keeps no more of a line. */
+[[gnu::format(printf, 1, 2)]] void log(const char* format, ...);
+
+/* One game-thread slot for the kit and the mod. HellForge has 16 for all mods together. The slot is taken the first
+ * time this is called. The kit's own tick runs first, then `tick`. Returns false when HellForge refuses the slot. */
+bool onTick(void (*tick)());
+
+/* "version", "released" (yyyy-mm-dd) and "id" from the mod's hellforge-mod.json. HellForge reads the fields it knows
+ * and leaves the others, so "released" can be the mod's own. The first call after start reads the file, so make that
+ * call at init. Later calls only return what was read, on any thread. */
+const Manifest& manifest();
+
+/* Reads at most size - 1 bytes and ends them with a 0. `missing` is set when the file isn't there. Any other failure
+ * to open it is logged. */
+bool readText(const wchar_t* path, char* text, uint32_t size, bool& missing);
+
+} // namespace hmk
+
+/* True when this HellForge has the HfApi function `field`. Functions are only ever added at the end of HfApi. */
+#define HMK_HAS(field) (hmk::api()->size >= offsetof(HfApi, field) + sizeof(void*))
+
+/* Logs while `counter` is under `limit` and counts the line, so a session's log shows the first few of a kind. */
+#define HMK_LOG_CAPPED(counter, limit, ...) \
+    do { if ((counter) < (limit)) { (counter)++; hmk::log(__VA_ARGS__); } } while (0)
