@@ -116,8 +116,9 @@ typedef struct HmkSlot
     uint32_t reserved[12];
 } HmkSlot;
 
-// The mod that creates the mapping fills the first five words and the menu's settings, then stores
-// `ready`. The others wait for `ready` and find the slots by `header_bytes` and `slot_bytes`.
+// The mod that creates the mapping fills the words before `ready` and the menu's settings, then
+// stores `ready`. The others wait for `ready` and find the slots by `header_bytes` and
+// `slot_bytes`.
 //
 // A mod with a slot hosts by swapping `host` from 0 to its slot's index + 1, and then stores its
 // `host_version`. Every mod with a slot counts its `ticks` up at each game update, all on the game

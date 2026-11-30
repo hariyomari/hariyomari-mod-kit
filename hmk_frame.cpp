@@ -335,6 +335,8 @@ int draw(void*, const HfDraw* d, const HfInput* in, float dt)
         !(pageOut.flags & HMK_OUT_ON_CONTROL) && !onArrow)
     {
         dragging = true;
+        // from where the box is drawn, which is not its own place while it makes room for the list
+        moveX = left - (d->width - width) * 0.5f;
         grabX = in->x - moveX;
         grabY = in->y - moveY;
     }

@@ -256,6 +256,7 @@ void tick()
         if (!wanted.load() || !claim())
             return;
         index = mine.load();
+        log("settings menu: this mod's page is in it again");
     }
     const uint32_t me = static_cast<uint32_t>(index) + 1;
     HmkSlot* own = slot(me - 1);
