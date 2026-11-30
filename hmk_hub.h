@@ -1,5 +1,3 @@
-// DRAFT. This header is not settled until two mods have run with it, and it may change until then.
-//
 // The settings screen that hariyomari's HellForge mods share, as far as two mods see each other.
 // Each mod carries its own copy of the kit, of whatever version, so this header is all they have in
 // common. It compiles as C and as C++. Only plain C types cross it, every struct begins with its
