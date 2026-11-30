@@ -14,12 +14,16 @@
 namespace hmk
 {
 
+// The kit's own version, shown by the settings menu's host.
+inline constexpr char kVersion[] = "0.1.0";
+
 struct Manifest
 {
     // "" when the manifest has none
     char version[24];
     char released[24];
     char id[64];
+    char summary[256];
 };
 
 // The first call in hellforge_mod_init. It keeps the two pointers, joins the list of mods that share
@@ -39,8 +43,9 @@ void stop();
 // false when HellForge refused the slot.
 bool onTick(void (*tick)());
 
-// "version", "released" (yyyy-mm-dd) and "id" from the mod's hellforge-mod.json. HellForge reads
-// the fields it knows and leaves the others, so "released" can be the mod's own. The first call
+// "version" and "id" from the mod's hellforge-mod.json, and "released" (yyyy-mm-dd) and "summary"
+// from hmk-mod.json beside it, the kit's own fields. The summary is the hover card of the mod's
+// entry in the settings menu's list. A "released" in hellforge-mod.json is read too. The first call
 // after start reads the file, so make that call at init. Later calls only return what was read, on
 // any thread.
 const Manifest& manifest();

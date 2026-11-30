@@ -43,6 +43,7 @@ constexpr HmkPage kPage = {
     .frame = frameCall,
     .shown = shownCall,
     .user = nullptr,
+    .summary = "the keys that open this menu and its size, for every mod in it.",
 };
 
 // Game thread.
@@ -95,6 +96,9 @@ void seed(uint32_t key, uint32_t mods, const char* where)
             kSchema.file);
         return;
     }
+    // 0.4.0 wrote its default in every file, so only a key the player chose is kept
+    if (key == VK_OEM_PLUS && mods == input::kCtrl)
+        return;
     Shared s = fromRegistry(*hub);
     s.menuKey = key;
     s.menuMods = mods;

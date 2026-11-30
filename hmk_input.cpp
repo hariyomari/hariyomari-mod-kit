@@ -51,8 +51,48 @@ bool isModifier(uint32_t key)
            (key >= VK_LSHIFT && key <= VK_RMENU) || key == VK_LWIN || key == VK_RWIN;
 }
 
+struct NamedKey
+{
+    const char* name;
+    uint32_t key;
+};
+
+// keys the settings files name, beside letters, digits, F keys, Plus and Minus
+constexpr NamedKey kNamedKeys[] = {
+    {
+        .name = "Insert",
+        .key = VK_INSERT,
+    },
+    {
+        .name = "Delete",
+        .key = VK_DELETE,
+    },
+    {
+        .name = "Home",
+        .key = VK_HOME,
+    },
+    {
+        .name = "End",
+        .key = VK_END,
+    },
+    {
+        .name = "PageUp",
+        .key = VK_PRIOR,
+    },
+    {
+        .name = "PageDown",
+        .key = VK_NEXT,
+    },
+};
+
 uint32_t parseKey(const char* v)
 {
+    for (const NamedKey& named : kNamedKeys)
+    {
+        const size_t length = strlen(named.name);
+        if (_strnicmp(v, named.name, length) == 0 && isKeyEnd(v[length]))
+            return named.key;
+    }
     if (_strnicmp(v, "plus", 4) == 0 && isKeyEnd(v[4]))
         return VK_OEM_PLUS;
     if (_strnicmp(v, "minus", 5) == 0 && isKeyEnd(v[5]))
@@ -124,11 +164,26 @@ void keyText(uint32_t key, char* out)
     else if (key >= VK_F1 && key <= VK_F24)
         wsprintfA(out, "F%u", key - VK_F1 + 1);
     else
+    {
+        for (const NamedKey& named : kNamedKeys)
+            if (named.key == key)
+            {
+                lstrcpyA(out, named.name);
+                return;
+            }
         wsprintfA(out, "%u", key);
+    }
 }
 
 void keyName(uint32_t key, char* out, int size)
 {
+    for (const NamedKey& named : kNamedKeys)
+        if (named.key == key)
+        {
+            lstrcpynA(out, named.name, size);
+            CharLowerA(out);
+            return;
+        }
     if (key >= 'A' && key <= 'Z')
     {
         out[0] = static_cast<char>(key - 'A' + 'a');

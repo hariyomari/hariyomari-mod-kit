@@ -11,7 +11,7 @@ namespace
 
 // Render thread.
 bool overBox;         // the mouse is over a box
-float factor = 1.17f; // the menu's size
+float factor = 1.10f; // the menu's size
 
 } // namespace
 

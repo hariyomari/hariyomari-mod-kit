@@ -1,8 +1,11 @@
 #include "hmk_frame.hpp"
 
+#include "hmk.hpp"
 #include "hmk_hub.hpp"
 #include "hmk_menu.hpp"
 #include "hmk_shared.hpp"
+
+#include <windows.h>
 
 namespace hmk::frame
 {
@@ -101,58 +104,99 @@ float entryEnd(const HfDraw& d, const char* title, float y)
            scale(3.0f);
 }
 
-// The list, `out` wide at the box's left edge and as tall as the box, or as its entries when they
-// need more. Returns the entry pressed, or entries.count.
-uint32_t drawList(const HfDraw& d,
-                  const HfInput& in,
-                  const Entries& entries,
-                  uint32_t current,
-                  float out,
-                  float left,
-                  float top,
-                  float bottom,
-                  float titleH)
+// What the list took from the mouse this frame.
+struct ListUse
 {
+    uint32_t pressed; // the entry pressed, or the number of entries
+    bool onEntry;     // the mouse is on an entry or the header, so a press there drags nothing
+    // the hover card, nullptr for none
+    const char* cardFirst;
+    const char* cardBody;
+    bool cardLight;
+    float bottom; // the list's lower edge
+};
+
+// Draws a line across the list at y.
+void rule(const HfDraw& d, float panel, float y)
+{
+    const float pad = scale(16.0f);
+    d.rect(panel + pad,
+           y + scale(5.0f),
+           panel + scale(kListWidth) - pad,
+           y + scale(6.0f),
+           menu::kLine,
+           0,
+           0.0f);
+}
+
+// The list, `out` wide at the box's left edge and as tall as the box, or as its entries when they
+// need more.
+ListUse drawList(const HfDraw& d,
+                 const HfInput& in,
+                 const Entries& entries,
+                 uint32_t current,
+                 float out,
+                 float left,
+                 float top,
+                 float bottom,
+                 float titleH)
+{
+    static char kitCard[32];
     const float width = scale(kListWidth);
     const float pad = scale(16.0f);
     const float inset = scale(8.0f);
     const float size = scale(15.0f);
     const float panel = left - out; // the list's left edge, which moves
-    // the room of the line between the mods and the menu's own page
-    const float rule = scale(11.0f);
+    // the room of a line across the list
+    const float ruleH = scale(11.0f);
     const float gap = scale(2.0f);
-    uint32_t pressed = entries.count;
-    float end = top + titleH;
+    ListUse use = {
+        .pressed = entries.count,
+        .onEntry = false,
+        .cardFirst = nullptr,
+        .cardBody = nullptr,
+        .cardLight = false,
+        .bottom = bottom,
+    };
+    float end = top + titleH + ruleH;
     for (uint32_t i = 0; i < entries.count; i++)
         end = entryEnd(d, text(entries.pages[i]->title), end) + gap;
-    end += (entries.mods != 0 ? rule : 0.0f) + scale(6.0f);
+    end += (entries.mods != 0 ? ruleH : 0.0f) + scale(6.0f);
     if (bottom < end)
         bottom = end;
+    use.bottom = bottom;
     d.rect(panel, top, left, bottom, menu::kPanel, menu::kPanelLine, 1.0f);
     d.clip_push(panel, top, left, bottom);
     const bool onList = !dragging && isOver(in, panel, top, left, bottom);
-    d.text(panel + pad,
-           top + scale(25.0f),
-           "hariyomari-mod-kit",
-           scale(13.0f),
-           HF_FACE_TITLE,
-           HF_ALIGN_LEFT,
-           menu::kDim);
+
+    // the header, in the face of the box's title, with the kit's version on its hover card
+    const char* header = "hariyomari mod kit";
+    const float ty = top + scale(25.0f);
+    const float headerW = d.text_width(header, size, HF_FACE_TITLE);
+    const float mid = panel + width * 0.5f;
+    d.text(mid, ty, header, size, HF_FACE_TITLE, HF_ALIGN_CENTRE, menu::kTitle);
+    if (onList && isOver(in,
+                         mid - headerW * 0.5f - scale(2.0f),
+                         ty - scale(11.0f),
+                         mid + headerW * 0.5f + scale(2.0f),
+                         ty + scale(11.0f)))
+    {
+        wsprintfA(kitCard, "version %s", kVersion);
+        use.onEntry = true;
+        use.cardFirst = kitCard;
+        use.cardLight = true;
+    }
     float y = top + titleH;
+    rule(d, panel, y - ruleH);
     for (uint32_t i = 0; i < entries.count; i++)
     {
+        const HmkPage& page = *entries.pages[i];
         if (i == entries.mods && i != 0)
         {
-            d.rect(panel + pad,
-                   y + scale(5.0f),
-                   panel + width - pad,
-                   y + scale(6.0f),
-                   menu::kLine,
-                   0,
-                   0.0f);
-            y += rule;
+            rule(d, panel, y);
+            y += ruleH;
         }
-        const char* title = text(entries.pages[i]->title);
+        const char* title = text(page.title);
         const bool chosen = i == current;
         const float y1 = entryEnd(d, title, y);
         const bool over = onList && isOver(in, panel + inset, y, panel + width - inset, y1);
@@ -169,12 +213,21 @@ uint32_t drawList(const HfDraw& d,
                    HF_FACE_BODY,
                    chosen ? menu::kChosenInk : menu::kText,
                    true);
-        if (over && (in.pressed & HF_MOUSE_LEFT) != 0)
-            pressed = i;
+        if (over)
+        {
+            use.onEntry = true;
+            // the mod's id in bold over its summary, which a page of version 1 has
+            const char* id = text(page.id);
+            const char* summary = text(page.summary);
+            use.cardFirst = id[0] ? id : title;
+            use.cardBody = summary[0] ? summary : nullptr;
+            if ((in.pressed & HF_MOUSE_LEFT) != 0)
+                use.pressed = i;
+        }
         y = y1 + gap;
     }
     d.clip_pop();
-    return pressed;
+    return use;
 }
 
 } // namespace
@@ -223,7 +276,7 @@ int draw(void*, const HfDraw* d, const HfInput* in, float dt)
     boxHeight = height;
     // the list slides out from under the box's left edge, eased at both ends
     const uint32_t list = hub::load(hub.list);
-    const bool listOpen = list == HMK_LIST_OPEN || (list == HMK_LIST_AUTO && entries.mods >= 2);
+    const bool listOpen = list != HMK_LIST_CLOSED;
     if (listSnap)
         listOut = listOpen ? 1.0f : 0.0f;
     else
@@ -262,9 +315,16 @@ int draw(void*, const HfDraw* d, const HfInput* in, float dt)
     const float bottom = top + height;
     // the dim over the game
     d->rect(0.0f, 0.0f, d->width, d->height, HF_RGBA(0, 0, 0, 107), 0, 0.0f);
-    uint32_t pressed = entries.count;
+    ListUse listUse = {
+        .pressed = entries.count,
+        .onEntry = false,
+        .cardFirst = nullptr,
+        .cardBody = nullptr,
+        .cardLight = false,
+        .bottom = bottom,
+    };
     if (out > 0.0f)
-        pressed = drawList(*d, *in, entries, current, out, left, top, bottom, titleH);
+        listUse = drawList(*d, *in, entries, current, out, left, top, bottom, titleH);
     d->rect(left, top, right, bottom, menu::kPanel, menu::kPanelLine, 1.0f);
 
     // the arrow that opens and closes the list
@@ -329,10 +389,13 @@ int draw(void*, const HfDraw* d, const HfInput* in, float dt)
     if ((pageOut.flags & HMK_OUT_CLOSE) != 0)
         hub::show(false);
 
-    // a press on the box that no row, box or arrow took drags it, which is known only now, with
-    // everything drawn
-    if (!dragging && (in->pressed & HF_MOUSE_LEFT) && isOver(*in, left, top, right, bottom) &&
-        !(pageOut.flags & HMK_OUT_ON_CONTROL) && !onArrow)
+    // a press on the box or the list that no row, box, entry or arrow took drags them, which is
+    // known only now, with everything drawn
+    const bool onBox =
+        isOver(*in, left, top, right, bottom) && !(pageOut.flags & HMK_OUT_ON_CONTROL) && !onArrow;
+    const bool onList =
+        out > 0.0f && isOver(*in, left - out, top, left, listUse.bottom) && !listUse.onEntry;
+    if (!dragging && (in->pressed & HF_MOUSE_LEFT) && (onBox || onList))
     {
         dragging = true;
         // from where the box is drawn, which is not its own place while it makes room for the list
@@ -343,9 +406,11 @@ int draw(void*, const HfDraw* d, const HfInput* in, float dt)
     // in the regular face, dimmed. Last, so it is over everything
     if (card != nullptr)
         menu::hoverCard(*d, *in, card, nullptr, true);
+    else if (listUse.cardFirst != nullptr && !dragging)
+        menu::hoverCard(*d, *in, listUse.cardFirst, listUse.cardBody, listUse.cardLight);
     // the page pressed in the list is the next frame's
-    if (pressed < entries.count)
-        hub::store(hub.selected, entries.select[pressed]);
+    if (listUse.pressed < entries.count)
+        hub::store(hub.selected, entries.select[listUse.pressed]);
     return 1;
 }
 

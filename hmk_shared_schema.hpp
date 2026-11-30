@@ -21,9 +21,9 @@ struct Shared
 };
 
 inline constexpr Shared kDefaults = {
-    .menuKey = VK_OEM_PLUS,
-    .menuMods = input::kCtrl,
-    .menuSize = 117,
+    .menuKey = VK_INSERT,
+    .menuMods = 0,
+    .menuSize = 110,
 };
 
 // The menu's texts are lower case throughout, as the menu shows them.
@@ -33,8 +33,9 @@ inline constexpr settings::Setting kSettings[] = {
         .kind = settings::Kind::Combo,
         .offset = offsetof(Shared, menuKey),
         .comment =
-            "The keys that open and close the settings menu: a letter, a digit, F1 to F24, Plus, Minus or a Windows\n"
-            "virtual-key code, with Ctrl+, Shift+ or Alt+ in front if you like (Ctrl+Plus, Ctrl+Shift+M, F7).",
+            "The keys that open and close the settings menu: a letter, a digit, F1 to F24, Insert, Delete, Home, End,\n"
+            "PageUp, PageDown, Plus, Minus or a Windows virtual-key code, with Ctrl+, Shift+ or Alt+ in front if you\n"
+            "like (Insert, Ctrl+Plus, F7).",
         .group = "menu",
         .label = "settings menu key",
         .tip = "the key that opens and closes this menu, with or without modifier keys.",

@@ -52,22 +52,36 @@ void jsonText(const char* json, const char* key, char* out, size_t size)
     out[n] = 0;
 }
 
-void readManifest()
+// Reads a file in the mod's folder into `text`.
+bool readModFile(const char* name, char* text, uint32_t size)
 {
     const char* folder = hfApi->mod_folder(hfMod);
     if (folder == nullptr)
-        return;
+        return false;
     char path[1024];
     wchar_t wide[1024];
-    static char text[4096];
     bool missing = false;
-    snprintf(path, sizeof path, "%s\\hellforge-mod.json", folder);
-    if (!MultiByteToWideChar(CP_UTF8, 0, path, -1, wide, 1024) ||
-        !readText(wide, text, sizeof text, missing))
+    snprintf(path, sizeof path, "%s\\%s", folder, name);
+    return MultiByteToWideChar(CP_UTF8, 0, path, -1, wide, 1024) &&
+           readText(wide, text, size, missing);
+}
+
+void readManifest()
+{
+    static char text[4096];
+    if (readModFile("hellforge-mod.json", text, sizeof text))
+    {
+        jsonText(text, "version", ownManifest.version, sizeof ownManifest.version);
+        jsonText(text, "released", ownManifest.released, sizeof ownManifest.released);
+        jsonText(text, "id", ownManifest.id, sizeof ownManifest.id);
+    }
+    if (!readModFile("hmk-mod.json", text, sizeof text))
         return;
-    jsonText(text, "version", ownManifest.version, sizeof ownManifest.version);
-    jsonText(text, "released", ownManifest.released, sizeof ownManifest.released);
-    jsonText(text, "id", ownManifest.id, sizeof ownManifest.id);
+    char released[sizeof ownManifest.released];
+    jsonText(text, "released", released, sizeof released);
+    if (released[0])
+        memcpy(ownManifest.released, released, sizeof released);
+    jsonText(text, "summary", ownManifest.summary, sizeof ownManifest.summary);
 }
 
 } // namespace

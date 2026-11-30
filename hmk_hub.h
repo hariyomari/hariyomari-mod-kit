@@ -21,7 +21,7 @@
 // this header.
 #define HMK_PAGE_IN_BYTES_1 48u
 #define HMK_PAGE_OUT_BYTES_1 12u
-#define HMK_PAGE_BYTES_1 64u
+#define HMK_PAGE_BYTES_1 72u
 #define HMK_SLOT_BYTES_1 64u
 #define HMK_HUB_HEADER_BYTES_1 256u
 
@@ -76,6 +76,7 @@ typedef struct HmkPage
     // 0 after its last. May be NULL.
     void (*shown)(void* user, int shown);
     void* user;
+    const char* summary; // the hover card of the mod's entry in the list, "" for none
 } HmkPage;
 
 // ---- the registry ----
@@ -98,7 +99,7 @@ typedef struct HmkPage
 #define HMK_GONE_TICKS 120u
 
 // HmkHub::list
-#define HMK_LIST_AUTO 0u // the player hasn't chosen. Open when two or more mods have a page
+#define HMK_LIST_AUTO 0u // the player hasn't chosen, and the list is open
 #define HMK_LIST_CLOSED 1u
 #define HMK_LIST_OPEN 2u
 

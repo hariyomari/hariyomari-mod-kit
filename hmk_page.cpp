@@ -58,6 +58,7 @@ bool add(const Spec& given)
         .frame = frameCall,
         .shown = shownCall,
         .user = nullptr,
+        .summary = about.summary,
     };
     shared::start();
     added = hub::add(entry, given.screenName);

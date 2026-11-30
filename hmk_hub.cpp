@@ -25,7 +25,7 @@ static_assert(offsetof(HmkSlot, page) % alignof(void*) == 0);
 // version 1 ends at these fields, whatever comes after them
 static_assert(offsetof(HmkPageIn, scale) + sizeof(float) == HMK_PAGE_IN_BYTES_1);
 static_assert(offsetof(HmkPageOut, height) + sizeof(float) == HMK_PAGE_OUT_BYTES_1);
-static_assert(offsetof(HmkPage, user) + sizeof(void*) == HMK_PAGE_BYTES_1);
+static_assert(offsetof(HmkPage, summary) + sizeof(void*) == HMK_PAGE_BYTES_1);
 
 constexpr uint32_t kReadyWaitMs = 200u;
 constexpr uint32_t kWatched = 64u; // the most slots the host watches
