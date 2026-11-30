@@ -18,20 +18,6 @@ constexpr char kFolder[] = "hariyomari"; /* under %LOCALAPPDATA% */
 constexpr uint32_t kWriteLogLimit = 16u;
 uint32_t g_writeLogged; /* lines about a write that failed */
 
-uint32_t* word(void* settings, const Setting& setting)
-{
-    return reinterpret_cast<uint32_t*>(static_cast<uint8_t*>(settings) + setting.offset);
-}
-const uint32_t* word(const void* settings, const Setting& setting)
-{
-    return reinterpret_cast<const uint32_t*>(static_cast<const uint8_t*>(settings) + setting.offset);
-}
-uint8_t* flag(void* settings, const Setting& setting) { return static_cast<uint8_t*>(settings) + setting.offset; }
-const uint8_t* flag(const void* settings, const Setting& setting)
-{
-    return static_cast<const uint8_t*>(settings) + setting.offset;
-}
-
 /* Text put together in a buffer of the caller's. `full` is set once a part didn't fit. */
 struct Text
 {

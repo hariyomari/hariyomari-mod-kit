@@ -1,0 +1,80 @@
+// The widgets of a menu drawn over the game. They draw only through HfDraw, so they are for a
+// screen's draw callback on HellForge's render thread.
+#pragma once
+
+#include "hellforge_mod.h"
+
+#include <cstdint>
+
+namespace hmk::menu
+{
+
+// Every size in the menu is in the screen's units (1080 high at any resolution) times this.
+constexpr float kScale = 1.17f;
+constexpr float scale(float n)
+{
+    return n * kScale;
+}
+
+// Greys in the game's fonts. Light grey marks what is chosen and gold what the host set.
+constexpr HfColour kText = HF_RGBA(207, 207, 207, 255);
+constexpr HfColour kTitle = HF_RGBA(218, 218, 218, 255);
+constexpr HfColour kDim = HF_RGBA(134, 137, 142, 255);
+constexpr HfColour kFaint = HF_RGBA(116, 119, 124, 255);
+constexpr HfColour kLine = HF_RGBA(52, 55, 59, 255);
+constexpr HfColour kGold = HF_RGBA(194, 168, 78, 255);
+constexpr HfColour kNote = HF_RGBA(214, 150, 80, 255);
+constexpr HfColour kHotLine = HF_RGBA(150, 153, 158, 255);   // an outline under the mouse
+constexpr HfColour kFocusLine = HF_RGBA(214, 214, 214, 255); // a box waiting for a key
+
+// How a box looks. A Host or Off box takes no click.
+enum class Look : uint8_t
+{
+    Plain,
+    Chosen,  // light
+    Outline, // a choice not chosen
+    Host,    // the host's choice
+    Off,
+    Focus, // plain, waiting for a key
+};
+
+inline bool isOver(const HfInput& in, float x0, float y0, float x1, float y1)
+{
+    return in.x >= x0 && in.x < x1 && in.y >= y0 && in.y < y1;
+}
+
+// Returns true when the box is clicked.
+bool box(const HfDraw& d,
+         const HfInput& in,
+         float x0,
+         float y0,
+         float x1,
+         float y1,
+         const char* text,
+         Look look);
+
+// True when the mouse was over a box drawn since clearBoxHit, whatever its look. A menu calls
+// clearBoxHit before it draws a frame and then knows whether a press landed on a box.
+void clearBoxHit();
+bool boxHit();
+
+// The co-op mark, a small solid crown centred at x, y.
+void sharedMark(const HfDraw& d, float x, float y, HfColour colour);
+
+// Wraps text at spaces to `width` and returns the y after its last line. With `draw` false it only
+// measures.
+float wrap(const HfDraw& d,
+           float x,
+           float y,
+           float width,
+           const char* text,
+           float size,
+           uint32_t face,
+           HfColour colour,
+           bool draw);
+
+// A card at the mouse, kept on the screen. The first line is in the heavier face, or with `light`
+// in the regular face and the descriptions' grey. `body`, when not nullptr, is wrapped under it.
+void hoverCard(const HfDraw& d, const HfInput& in, const char* first, const char* body, bool light);
+
+} // namespace hmk::menu

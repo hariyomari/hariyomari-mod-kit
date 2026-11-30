@@ -1,5 +1,6 @@
 /* ---- context ----------------------------------------------------------------------------------------------------- */
 #include "hmk.hpp"
+#include "hmk_page.hpp"
 #include <cstdarg>
 #include <cstdio>
 #include <cstring>
@@ -20,6 +21,7 @@ bool g_manifestRead; /* set whatever the read gave, so no other thread ever read
 
 void gameThread(HfMod*, float, void*)
 {
+    page::tick(); /* the kit's own tick, before the mod's */
     if (g_tick != nullptr) g_tick();
 }
 

@@ -35,6 +35,25 @@ struct Setting
     const char* tip;     /* its hover card */
 };
 
+/* A setting's place in a settings struct. `word` is for a Number, a Key and a Combo, whose modifiers are
+ * word(...)[1]. `flag` is for a Toggle. */
+inline uint32_t* word(void* settings, const Setting& setting)
+{
+    return reinterpret_cast<uint32_t*>(static_cast<uint8_t*>(settings) + setting.offset);
+}
+inline const uint32_t* word(const void* settings, const Setting& setting)
+{
+    return reinterpret_cast<const uint32_t*>(static_cast<const uint8_t*>(settings) + setting.offset);
+}
+inline uint8_t* flag(void* settings, const Setting& setting)
+{
+    return static_cast<uint8_t*>(settings) + setting.offset;
+}
+inline const uint8_t* flag(const void* settings, const Setting& setting)
+{
+    return static_cast<const uint8_t*>(settings) + setting.offset;
+}
+
 /* A key old files may hold. It isn't read, and the log says so with `note` after "was not read: ". At most 32. */
 struct Retired
 {
