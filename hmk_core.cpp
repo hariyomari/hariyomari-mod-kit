@@ -1,4 +1,4 @@
-/* ---- context ----------------------------------------------------------------------------------------------------- */
+// ---- context ------------------------------------------------------------------------------------
 #include "hmk.hpp"
 #include "hmk_page.hpp"
 #include <cstdarg>
@@ -14,18 +14,18 @@ namespace
 
 const HfApi* g_api;
 HfMod* g_mod;
-void (*g_tick)();    /* the mod's, set before the slot is asked for */
-bool g_slot;         /* HellForge gave the game-thread slot */
-Manifest g_manifest; /* "" when unknown */
-bool g_manifestRead; /* set whatever the read gave, so no other thread ever reads the file */
+void (*g_tick)();    // the mod's, set before the slot is asked for
+bool g_slot;         // HellForge gave the game-thread slot
+Manifest g_manifest; // "" when unknown
+bool g_manifestRead; // set whatever the read gave, so no other thread ever reads the file
 
 void gameThread(HfMod*, float, void*)
 {
-    page::tick(); /* the kit's own tick, before the mod's */
+    page::tick(); // the kit's own tick, before the mod's
     if (g_tick != nullptr) g_tick();
 }
 
-/* Copies a string field of a small JSON object into out, "" when the object has none. */
+// Copies a string field of a small JSON object into out, "" when the object has none.
 void jsonText(const char* json, const char* key, char* out, size_t size)
 {
     char quoted[40];
@@ -59,7 +59,7 @@ void readManifest()
 
 } // namespace
 
-/* A DLL that stays loaded keeps its globals, so a second start begins again from nothing. */
+// A DLL that stays loaded keeps its globals, so a second start begins again from nothing.
 void start(const HfApi* api, HfMod* mod)
 {
     g_api = api;

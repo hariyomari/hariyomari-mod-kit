@@ -1,4 +1,4 @@
-/* ---- the settings file ------------------------------------------------------------------------------------------- */
+// ---- the settings file --------------------------------------------------------------------------
 #include "hmk_settings.hpp"
 #include "hmk.hpp"
 #include "hmk_input.hpp"
@@ -14,11 +14,11 @@ namespace hmk::settings
 namespace
 {
 
-constexpr char kFolder[] = "hariyomari"; /* under %LOCALAPPDATA% */
+constexpr char kFolder[] = "hariyomari"; // under %LOCALAPPDATA%
 constexpr uint32_t kWriteLogLimit = 16u;
-uint32_t g_writeLogged; /* lines about a write that failed */
+uint32_t g_writeLogged; // lines about a write that failed
 
-/* Text put together in a buffer of the caller's. `full` is set once a part didn't fit. */
+// Text put together in a buffer of the caller's. `full` is set once a part didn't fit.
 struct Text
 {
     char* at;
@@ -43,9 +43,9 @@ bool isKey(const char* text, size_t length, const char* key)
     return strlen(key) == length && memcmp(text, key, length) == 0;
 }
 
-/* The old file sat beside the mod's folder and not in it, since co-op compares the folder's files, a zip install has no
- * folder a player can edit, and an update replaces the folder. The mod's folder is mods\<folder>, or
- * mods\.unpacked\<zip> for a zip. */
+// The old file sat beside the mod's folder and not in it, since co-op compares the folder's files,
+// a zip install has no folder a player can edit, and an update replaces the folder. The mod's
+// folder is mods\<folder>, or mods\.unpacked\<zip> for a zip.
 bool oldSettingsPath(const Schema& schema, char* path, size_t size, wchar_t* wide, int wideCount)
 {
     const char* folder = api()->mod_folder(mod());
@@ -57,19 +57,19 @@ bool oldSettingsPath(const Schema& schema, char* path, size_t size, wchar_t* wid
         if (*p == '/') *p = '\\';
         if (*p == '\\' && _strnicmp(p + 1, "mods", 4) == 0 && (p[5] == '\\' || p[5] == '/')) mods = p;
     }
-    if (mods != nullptr) mods[5] = 0; /* cut after the last "\mods" in the path */
+    if (mods != nullptr) mods[5] = 0; // cut after the last "\mods" in the path
     else
     {
         char* slash = strrchr(path, '\\');
         if (slash == nullptr) return false;
-        *slash = 0; /* the folder's parent */
+        *slash = 0; // the folder's parent
     }
     strcat(path, "\\");
     strcat(path, schema.file);
     return MultiByteToWideChar(CP_UTF8, 0, path, -1, wide, wideCount) != 0;
 }
 
-/* Makes the folder too when `make` is set. */
+// Makes the folder too when `make` is set.
 bool settingsPath(const Schema& schema, wchar_t* path, DWORD count, bool make)
 {
     wchar_t local[MAX_PATH];
@@ -82,7 +82,7 @@ bool settingsPath(const Schema& schema, wchar_t* path, DWORD count, bool make)
     return MultiByteToWideChar(CP_UTF8, 0, schema.file, -1, path + length, static_cast<int>(count) - length) != 0;
 }
 
-/* Puts a line's value in its setting. A value that can't be read leaves the setting as it was. */
+// Puts a line's value in its setting. A value that can't be read leaves the setting as it was.
 void readValue(const Setting& setting, const char* v, void* settings)
 {
     switch (setting.kind)
@@ -120,10 +120,10 @@ void readValue(const Setting& setting, const char* v, void* settings)
     }
 }
 
-/* Reads `name = value` lines into settings. `where` names the file in the log. */
+// Reads `name = value` lines into settings. `where` names the file in the log.
 void parseSettings(const Schema& schema, char* text, void* settings, const char* where)
 {
-    uint32_t retired = 0; /* a bit for each retired key the file has */
+    uint32_t retired = 0; // a bit for each retired key the file has
     for (char* line = text; line != nullptr && *line;)
     {
         char* end = strchr(line, '\n');
@@ -195,7 +195,8 @@ void clamp(const Schema& schema, void* settings)
         }
         case Kind::Combo:
         {
-            /* a menu's key can't be Esc (it closes the menu), a mouse button or a modifier on its own */
+            // a menu's key can't be Esc (it closes the menu), a mouse button or a modifier on its
+            // own
             uint32_t* combo = word(settings, setting);
             const uint32_t* usual = word(schema.defaults, setting);
             uint32_t m = combo[0];
@@ -278,7 +279,7 @@ bool write(const Schema& schema, const void* settings, bool legacyNote)
 
 Loaded load(const Schema& schema, void* out)
 {
-    static char text[4096]; /* not on the stack, init runs on HellForge's thread */
+    static char text[4096]; // not on the stack, init runs on HellForge's thread
     Loaded loaded{};
     memcpy(out, schema.defaults, schema.size);
     if (schema.size > kSettingsMax)

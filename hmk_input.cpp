@@ -1,4 +1,4 @@
-/* ---- keys -------------------------------------------------------------------------------------------------------- */
+// ---- keys ---------------------------------------------------------------------------------------
 #include "hmk_input.hpp"
 #include <cstring>
 #include <windows.h>
@@ -72,7 +72,7 @@ bool parseCombo(const char* v, uint32_t& key, uint32_t& mods)
     {
         char* plus = strchr(part, '+');
         if (plus == nullptr) break;
-        if (plus == part) /* a "+" on its own is the Plus key, the last part */
+        if (plus == part) // a "+" on its own is the Plus key, the last part
             break;
         *plus = 0;
         if (_stricmp(part, "ctrl") == 0 || _stricmp(part, "control") == 0) m |= kCtrl;
@@ -106,7 +106,7 @@ void keyName(uint32_t key, char* out, int size)
     LONG code = static_cast<LONG>(MapVirtualKeyA(key, MAPVK_VK_TO_VSC) << 16);
     if ((key >= VK_PRIOR && key <= VK_DOWN) || key == VK_INSERT || key == VK_DELETE || key == VK_DIVIDE ||
         key == VK_NUMLOCK || key == VK_RCONTROL || key == VK_RMENU)
-        code |= 1 << 24; /* an extended key */
+        code |= 1 << 24; // an extended key
     if ((code >> 16) == 0 || GetKeyNameTextA(code, out, size) <= 0) wsprintfA(out, "key %u", key);
     CharLowerA(out);
 }
