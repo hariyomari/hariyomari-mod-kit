@@ -142,7 +142,7 @@ ListUse drawList(const HfDraw& d,
                  float bottom,
                  float titleH)
 {
-    static char kitCard[32];
+    static char kitCard[48];
     const float width = scale(kListWidth);
     const float pad = scale(16.0f);
     const float inset = scale(8.0f);
@@ -171,7 +171,7 @@ ListUse drawList(const HfDraw& d,
     const bool onList = !dragging && isOver(in, panel, top, left, bottom);
 
     // the header, in the face of the box's title, with the kit's version on its hover card
-    const char* header = "hariyomari mod kit";
+    const char* header = "mod settings";
     const float ty = top + scale(25.0f);
     const float headerW = d.text_width(header, size, HF_FACE_TITLE);
     const float mid = panel + width * 0.5f;
@@ -182,7 +182,7 @@ ListUse drawList(const HfDraw& d,
                          mid + headerW * 0.5f + scale(2.0f),
                          ty + scale(11.0f)))
     {
-        wsprintfA(kitCard, "version %s", kVersion);
+        wsprintfA(kitCard, "hariyomari mod kit %s", kVersion);
         use.cardFirst = kitCard;
         use.cardLight = true;
     }
