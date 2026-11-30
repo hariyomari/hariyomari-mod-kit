@@ -122,7 +122,13 @@ bool box(const HfDraw& d,
         thick = 2.0f;
     }
     d.rect(x0, y0, x1, y1, fill, line, thick);
-    d.text((x0 + x1) * 0.5f, (y0 + y1) * 0.5f, text, scale(13.0f), face, HF_ALIGN_CENTRE, ink);
+    // a label wider than the box, like a key with three modifiers, is drawn smaller to fit
+    float size = scale(13.0f);
+    const float room = x1 - x0 - scale(8.0f);
+    const float wide = d.text_width(text, size, face);
+    if (wide > room && wide > 0.0f)
+        size *= room / wide;
+    d.text((x0 + x1) * 0.5f, (y0 + y1) * 0.5f, text, size, face, HF_ALIGN_CENTRE, ink);
     return clicked;
 }
 
