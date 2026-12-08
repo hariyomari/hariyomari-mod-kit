@@ -14,13 +14,15 @@ namespace hmk::menu
 void setScale(float size);
 float scale(float n);
 
-// Greys in the game's fonts. Light grey marks what is chosen and gold what the host set.
+// Greys in the game's fonts. Light grey marks what is chosen, gold what the host set and blue what
+// this machine sets for its lobby.
 constexpr HfColour kText = HF_RGBA(207, 207, 207, 255);
 constexpr HfColour kTitle = HF_RGBA(218, 218, 218, 255);
 constexpr HfColour kDim = HF_RGBA(134, 137, 142, 255);
 constexpr HfColour kFaint = HF_RGBA(116, 119, 124, 255);
 constexpr HfColour kLine = HF_RGBA(52, 55, 59, 255);
 constexpr HfColour kGold = HF_RGBA(194, 168, 78, 255);
+constexpr HfColour kBlue = HF_RGBA(96, 156, 214, 255);
 constexpr HfColour kNote = HF_RGBA(214, 150, 80, 255);
 constexpr HfColour kHotLine = HF_RGBA(150, 153, 158, 255);   // an outline under the mouse
 constexpr HfColour kFocusLine = HF_RGBA(214, 214, 214, 255); // a box waiting for a key

@@ -67,6 +67,13 @@ const char* sharedBody(const View& v)
                        : "when you host, this setting applies to everyone in your lobby.";
 }
 
+// The crown is gold while the host's values are in force, blue while this machine's are the
+// lobby's, and grey outside a lobby.
+HfColour sharedColour(const View& v)
+{
+    return v.hostOn ? menu::kGold : v.hosting ? menu::kBlue : menu::kFaint;
+}
+
 // True when the host shares one of the settings, so the crown's legend has something to explain.
 bool anyShared(const settings::Schema& schema)
 {
@@ -262,7 +269,7 @@ void draw(Sheet& sheet, const HmkPageIn& frame, HmkPageOut& out)
         if (shared)
         {
             float mx = left + scale(26.0f) + label + scale(14.0f);
-            menu::sharedMark(d, mx, cy, host ? menu::kGold : menu::kFaint);
+            menu::sharedMark(d, mx, cy, sharedColour(v.view));
             onCrown = onRow && isOver(in,
                                       mx - scale(10.0f),
                                       cy - scale(9.0f),
@@ -459,17 +466,16 @@ void draw(Sheet& sheet, const HmkPageIn& frame, HmkPageOut& out)
     float fcy = y + scale(11.0f);
     if (anyShared(schema))
     {
-        menu::sharedMark(d,
-                         left + pad + scale(7.0f),
-                         fcy,
-                         v.view.hostOn ? menu::kGold : menu::kFaint);
+        menu::sharedMark(d, left + pad + scale(7.0f), fcy, sharedColour(v.view));
         float legendW = d.text(left + pad + scale(18.0f),
                                fcy,
                                sharedTitle(v.view),
                                scale(12.0f),
                                HF_FACE_BODY,
                                HF_ALIGN_LEFT,
-                               v.view.hostOn ? HF_RGBA(185, 164, 99, 255) : menu::kDim);
+                               v.view.hostOn    ? HF_RGBA(185, 164, 99, 255)
+                               : v.view.hosting ? HF_RGBA(112, 158, 204, 255)
+                                                : menu::kDim);
         if (!dragging && isOver(in, left + pad, fy0, left + pad + scale(18.0f) + legendW, fy1))
         {
             cardFirst = sharedTitle(v.view);
