@@ -1,5 +1,6 @@
 // ---- context ------------------------------------------------------------------------------------
 #include "hmk.hpp"
+#include "hmk_coop.hpp"
 #include "hmk_hub.hpp"
 
 #include <windows.h>
@@ -94,6 +95,7 @@ void start(const HfApi* api, HfMod* mod)
     modTick.store(nullptr);
     ownManifest = {};
     manifestRead = false;
+    coop::start();
     hub::join();
     // the slot is taken now, so the settings menu works whatever the mod finds out about the game
     gotSlot = hf_on_game_thread(hfMod, gameThread, nullptr) == 0;

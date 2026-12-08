@@ -32,8 +32,8 @@ bool add(const Spec& spec);
 using View = sheet::View;
 
 // What the page shows from now on. `own` is the mod's saved settings. `host` is a settings struct
-// that holds the host's values in its kHostShared settings, read only while view.hostOn. Game
-// thread, or init before the first tick.
+// that holds the host's values in its kHostShared settings, read only while view.hostOn
+// (hmk_coop.hpp fills one). Game thread, or init before the first tick.
 void publish(const void* own, const void* host, const View& view);
 
 // Whether a mission or its loading is on. The kWaitsMission rows say so. Game thread.
